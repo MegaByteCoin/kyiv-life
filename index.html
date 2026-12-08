@@ -120,8 +120,9 @@
   </div>
 
   <div id="garageExitMenu" class="panel-box">
-    <div class="panel-title">Куда выйти из гаража?</div>
+    <div class="panel-title">Выход из гаража</div>
     <div class="panel-grid">
+      <button class="choice-btn" id="exitGarageWithCar" style="display:none;">🚗 Выехать на машине</button>
       <button class="choice-btn" id="exitGarageToHouse">🏠 В дом</button>
       <button class="choice-btn" id="exitGarageToStreet">🇺🇦 На улицу</button>
       <button class="choice-btn" id="closeGarageExitMenu" style="border-color:#94a3b8;color:#cbd5e1;">✕</button>
@@ -225,14 +226,11 @@
     const WORLD_MIN = -25;
     const WORLD_MAX = 25;
 
-    // Топливные параметры в литрах: бак 50 л, канистра 20 л
     const TANK_MAX_LITERS = 50;
     const CANISTER_MAX_LITERS = 20;
-    // Расход в литрах в секунду: холостой ход ~0.9 л/мин, езда ~3.6 л/мин
     const IDLE_BURN_LITERS_PER_SEC = 0.015;
     const DRIVE_BURN_LITERS_PER_SEC = 0.06;
 
-    // 3 реальных часа (10 800 секунд) = 1 игровые сутки
     const REAL_SECONDS_PER_GAME_DAY = 3 * 60 * 60;
     let gameDay = 1;
     let dayProgress = 0.25;
@@ -291,6 +289,25 @@
       { x: WORLD_MIN, y: 4.5, w: WORLD_MAX - WORLD_MIN, d: 3.2, axis: 'x' },
       { x: -7.5, y: WORLD_MIN, w: 3.2, d: WORLD_MAX - WORLD_MIN, axis: 'y' }
     ];
+
+    function getVehicleMode() {
+      if (p.inCar) return 'car';
+      if (onBike) return 'bike';
+      return 'foot';
+    }
+
+    function normalizeVehicleStates() {
+      if (loc === 'street') {
+        carInGarage = false;
+        if (onBike) bikeInGarage = false;
+      } else if (loc === 'garage') {
+        if (p.inCar) carInGarage = true;
+        if (onBike) bikeInGarage = true;
+      } else if (loc === 'house') {
+        p.inCar = false;
+        onBike = false;
+      }
+    }
 
     function clampLiters(val, maxVal) {
       const n = Number(val);
@@ -479,6 +496,7 @@
         if (typeof data.garageStock.extinguishers === 'number') garageStock.extinguishers = data.garageStock.extinguishers;
       }
 
+      normalizeVehicleStates();
       cam.x = p.x;
       cam.y = p.y;
 
@@ -489,6 +507,7 @@
     }
 
     async function saveGameProgress() {
+      normalizeVehicleStates();
       const payload = buildSavePayload();
       try {
         localStorage.setItem(localSaveKey, JSON.stringify(payload));
@@ -914,6 +933,7 @@
     const garageMenu = document.getElementById('garageMenu');
     const enterHouseBtn = document.getElementById('enterHouse');
     const enterGarageBtn = document.getElementById('enterGarage');
+    const exitGarageWithCarBtn = document.getElementById('exitGarageWithCar');
 
     function closeAllMenus() {
       doorMenu.style.display = 'none';
@@ -954,8 +974,9 @@
 
     function openGarageExitMenu() {
       closeAllMenus();
+      exitGarageWithCarBtn.style.display = carInGarage ? 'inline-block' : 'none';
       garageExitMenu.style.display = 'block';
-      setMsg('Выбери: перейти в дом или выйти на улицу');
+      setMsg(carInGarage ? 'Выбери: выехать на машине, перейти в дом или выйти на улицу' : 'Выбери: перейти в дом или выйти на улицу');
     }
 
     function renderCarInventory() {
@@ -1094,6 +1115,7 @@
 
       if (bikeInGarage && !onBike) {
         addBtn('🚲 Сесть на велик в гараже', () => {
+          p.inCar = false;
           onBike = true;
           p.x = bike.x;
           p.y = bike.y;
@@ -1109,8 +1131,9 @@
       garageMenu.style.display = 'block';
     }
 
-    function setLocation(nextLoc) {
+    function setLocation(nextLoc, options = {}) {
       const prevLoc = loc;
+      const withCar = Boolean(options.withCar);
       loc = nextLoc;
       closeAllMenus();
       const label = document.getElementById('locLabel');
@@ -1124,6 +1147,7 @@
       } else if (loc === 'garage') {
         if (prevLoc === 'street' && p.inCar) {
           carInGarage = true;
+          onBike = false;
           car.x = -0.8;
           car.y = 0.5;
           car.angle = 0;
@@ -1132,27 +1156,34 @@
           setMsg('🚗 Заехал в гараж на машине! Нажми ДЕЙСТВИЕ, чтобы выйти из авто');
         } else if (prevLoc === 'street' && onBike) {
           bikeInGarage = true;
+          p.inCar = false;
           bike.x = -1.8;
           bike.y = 1.2;
           p.x = bike.x;
           p.y = bike.y;
           setMsg('🚲 Заехал в гараж на велике! Нажми ДЕЙСТВИЕ, чтобы слезть');
         } else {
+          p.inCar = false;
+          onBike = false;
           p.x = 0; p.y = 1.5;
           setMsg('Ты в гараже. Подойди к полке 🛠, машине, велику или выходу');
         }
         label.textContent = '🚗 Киев: Гараж';
       } else {
-        if (prevLoc === 'garage' && p.inCar && carInGarage) {
+        const shouldDriveOut = withCar || (prevLoc === 'garage' && p.inCar && carInGarage);
+        if (shouldDriveOut) {
           carInGarage = false;
+          onBike = false;
           car.x = mainHouse.doorX;
           car.y = mainHouse.doorY + 1.3;
           p.x = car.x;
           p.y = car.y;
           p.inCar = true;
-          setMsg('🚗 Выехал из гаража на улицу!');
+          setMsg('🚗 Выехал из гаража на машине!');
         } else if (prevLoc === 'garage' && onBike && bikeInGarage) {
           bikeInGarage = false;
+          p.inCar = false;
+          carInGarage = false;
           bike.x = mainHouse.doorX - 1.0;
           bike.y = mainHouse.doorY + 1.0;
           p.x = bike.x;
@@ -1162,20 +1193,24 @@
         } else {
           p.inCar = false;
           onBike = false;
+          carInGarage = false;
           p.x = mainHouse.doorX;
           p.y = mainHouse.doorY + 0.9;
-          setMsg('Снова на улице');
+          setMsg('Вышел на улицу');
         }
         label.textContent = '🇺🇦 Киев: Район';
       }
+
+      normalizeVehicleStates();
       syncHud();
       saveGameProgress();
     }
 
     enterHouseBtn.onclick = () => setLocation('house');
     enterGarageBtn.onclick = () => setLocation('garage');
+    exitGarageWithCarBtn.onclick = () => setLocation('street', { withCar: true });
     document.getElementById('exitGarageToHouse').onclick = () => setLocation('house');
-    document.getElementById('exitGarageToStreet').onclick = () => setLocation('street');
+    document.getElementById('exitGarageToStreet').onclick = () => setLocation('street', { withCar: false });
     document.getElementById('closeDoorMenu').onclick = closeAllMenus;
     document.getElementById('closeGarageExitMenu').onclick = closeAllMenus;
     document.getElementById('closeCarInv').onclick = closeAllMenus;
@@ -1231,13 +1266,15 @@
 
     document.getElementById('punch').onclick = () => {
       requestBestFullscreen();
-      if (p.inCar || onBike || loc !== 'street') return;
+      if (getVehicleMode() !== 'foot' || loc !== 'street') return;
       p.punchTime = Date.now() + 220;
       setMsg('👊 Хук справа!');
     };
 
     document.getElementById('act').onclick = () => {
       requestBestFullscreen();
+      const mode = getVehicleMode();
+
       if (loc === 'house') {
         if (Math.hypot(p.x - 0, p.y - 3.2) < 1.8) setLocation('street');
         else setMsg('Подойди к выходу внизу комнаты');
@@ -1245,9 +1282,14 @@
       }
 
       if (loc === 'garage') {
-        if (p.inCar) {
+        if (mode === 'car') {
+          if (Math.hypot(p.x - 0, p.y - 3.2) < 2.2) {
+            setLocation('street', { withCar: true });
+            return;
+          }
           p.inCar = false;
           car.engineOn = false;
+          carInGarage = true;
           p.x = Math.max(-3.2, Math.min(3.2, car.x - 0.9));
           p.y = car.y;
           setMsg('Вышел из машины в гараже. Машина осталась в гараже');
@@ -1255,7 +1297,7 @@
           saveGameProgress();
           return;
         }
-        if (onBike) {
+        if (mode === 'bike') {
           if (Math.hypot(p.x - 0, p.y - 3.2) < 2.0) {
             setLocation('street');
             return;
@@ -1271,14 +1313,16 @@
           openGarageExitMenu();
         } else if (Math.hypot(p.x - 2.5, p.y - (-1.5)) < 2.2) {
           openGarageMenu();
-        } else if (carInGarage && Math.hypot(p.x - car.x, p.y - car.y) < 1.7) {
+        } else if (carInGarage && Math.hypot(p.x - car.x, p.y - car.y) < 2.2) {
           p.inCar = true;
+          onBike = false;
           p.x = car.x; p.y = car.y;
           setMsg('🚗 Сел в машину в гараже! Заведи мотор или выезжай');
           syncHud();
           saveGameProgress();
-        } else if (bikeInGarage && Math.hypot(p.x - bike.x, p.y - bike.y) < 1.8) {
+        } else if (bikeInGarage && Math.hypot(p.x - bike.x, p.y - bike.y) < 2.0) {
           onBike = true;
+          p.inCar = false;
           p.x = bike.x; p.y = bike.y;
           setMsg('🚲 Сел на велик в гараже');
           saveGameProgress();
@@ -1294,11 +1338,11 @@
       const dGas = Math.hypot(p.x - (gasStation.x + gasStation.w / 2), p.y - (gasStation.y + gasStation.d / 2));
       const nearKiosk = kiosks.some(k => Math.hypot(p.x - (k.x + k.w / 2), p.y - (k.y + k.d / 2)) < 1.8);
 
-      if (p.inCar && dDoor < 2.3) {
+      if (mode === 'car' && dDoor < 2.3) {
         openDoorMenuForCar();
-      } else if (onBike && dDoor < 2.1) {
+      } else if (mode === 'bike' && dDoor < 2.1) {
         openDoorMenuForBike();
-      } else if (p.inCar) {
+      } else if (mode === 'car') {
         const exitX = car.x - 0.9;
         const exitY = car.y;
         p.inCar = false;
@@ -1308,10 +1352,18 @@
         setMsg('Вышел из машины во дворе');
         syncHud();
         saveGameProgress();
-      } else if (onBike) {
+      } else if (mode === 'bike') {
         onBike = false;
         p.x = bike.x - 0.7; p.y = bike.y;
         setMsg('Слез с велосипеда');
+        saveGameProgress();
+      } else if (!carInGarage && dCar < 2.2) {
+        p.inCar = true;
+        onBike = false;
+        p.x = car.x;
+        p.y = car.y;
+        setMsg(hasLicense ? '🚗 За рулём! Заведи мотор' : '🚗 За рулём (прав нет — риск при проверке полицией)');
+        syncHud();
         saveGameProgress();
       } else if (dGas < 2.3) {
         if (p.carriedCanister !== null) {
@@ -1351,15 +1403,11 @@
         }
         syncHud();
         saveGameProgress();
-      } else if (dDoor < 1.6) {
+      } else if (dDoor < 1.8) {
         openDoorMenuForFoot();
-      } else if (!carInGarage && dCar < 1.5) {
-        p.inCar = true;
-        setMsg(hasLicense ? '🚗 За рулём! Заведи мотор' : '🚗 За рулём (прав нет — риск при проверке полицией)');
-        syncHud();
-        saveGameProgress();
-      } else if (!bikeInGarage && dBike < 1.7) {
+      } else if (!bikeInGarage && dBike < 1.8) {
         onBike = true;
+        p.inCar = false;
         setMsg('🚲 Сел на велик! Без бензина и прав');
         saveGameProgress();
       } else if (nearKiosk) {
@@ -1383,7 +1431,6 @@
       const dtSec = Math.min(2, (now - lastFuelTick) / 1000);
       lastFuelTick = now;
 
-      // Обновление игрового времени: 3 реальных часа = 1 игровой день
       dayProgress += dtSec / REAL_SECONDS_PER_GAME_DAY;
       if (dayProgress >= 1) {
         const extraDays = Math.floor(dayProgress);
@@ -1411,7 +1458,8 @@
         syncHud();
       }
 
-      if (p.inCar) {
+      const mode = getVehicleMode();
+      if (mode === 'car') {
         const canDrive = (loc === 'garage') || (car.engineOn && car.fuel > 0.001);
         if (mag > 0.02 && canDrive) {
           const targetAngle = Math.atan2(worldDy, worldDx);
@@ -1437,7 +1485,7 @@
           car.turnSignal = null;
           car.braking = (loc === 'street') && mag <= 0.02 && canDrive;
         }
-      } else if (onBike) {
+      } else if (mode === 'bike') {
         if (mag > 0.002) {
           const targetAngle = Math.atan2(worldDy, worldDx);
           let diff = targetAngle - bike.angle;
@@ -1504,10 +1552,10 @@
         }
       }
 
-      if (!p.inCar) {
+      if (mode !== 'car') {
         const isMoving = mag > 0.002;
         const punching = now < p.punchTime;
-        drawPerson(p.x, p.y, isMoving, punching, onBike ? '#16a34a' : '#0f172a', onBike ? 'Велик' : '');
+        drawPerson(p.x, p.y, isMoving, punching, mode === 'bike' ? '#16a34a' : '#0f172a', mode === 'bike' ? 'Велик' : '');
       }
 
       const clockInfo = getGameClockInfo();
