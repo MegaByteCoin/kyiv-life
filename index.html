@@ -267,15 +267,11 @@
     let bikeCurrentSpeed = 0;
     let lastEnergyHudSync = 0;
 
-    // Состояние работы у ларька:
-    // cookStep: 'none' | 'need_wrap' | 'need_pack' | 'ready_serve'
     let cookStep = 'none';
     let shiftEarned = 0;
     let activeKioskIdx = 0;
-    // jobMission: null | { type: 'delivery' | 'supply', targetX: number, targetY: number, originKioskIdx: number, label: string }
     let jobMission = null;
 
-    // Раздельные координаты по зонам: улица (sx/sy), гараж (gx/gy), дом (hx/hy), ларёк (kx/ky)
     const p = {
       x: 0, y: 0,
       sx: 0, sy: 0,
@@ -916,6 +912,17 @@
       ctx.lineTo(p3.sx, p3.sy - h); ctx.lineTo(p4.sx, p4.sy - h); ctx.fill();
     }
 
+    function drawTableLabel(x, y, text) {
+      const pos = iso(x, y);
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.strokeText(text, pos.sx, pos.sy - 16);
+      ctx.fillStyle = '#090d16';
+      ctx.fillText(text, pos.sx, pos.sy - 16);
+    }
+
     function drawCarAt(x, y, ang = 0) {
       const col = carColors[carColorIdx] || carColors[0];
       const c = Math.cos(ang), s = Math.sin(ang);
@@ -1130,26 +1137,14 @@
           drawCarAt(car.gx, car.gy, car.angle);
         }
       } else if (loc === 'kiosk') {
-        // Зона ингредиентов (-2.2, -1.8)
         drawBlock(-2.7, -2.3, 1.4, 1.4, 10, '#f59e0b', '#d97706', '#b45309');
-        const ingPos = iso(-2.0, -1.6);
-        ctx.fillStyle = cookStep === 'none' ? '#fde047' : '#94a3b8';
-        ctx.font = 'bold 10px sans-serif';
-        ctx.fillText('🥩 ПРОДУКТЫ', ingPos.sx, ingPos.sy - 16);
+        drawTableLabel(-2.0, -1.6, '🥩 ПРОДУКТЫ');
 
-        // Стол сборки шаурмы (0.0, -1.8)
         drawBlock(-0.7, -2.3, 1.4, 1.4, 10, '#38bdf8', '#0284c7', '#0369a1');
-        const prepPos = iso(0.0, -1.6);
-        ctx.fillStyle = cookStep === 'need_wrap' ? '#fde047' : '#94a3b8';
-        ctx.font = 'bold 10px sans-serif';
-        ctx.fillText('🌯 СТОЛ СБОРКИ', prepPos.sx, prepPos.sy - 16);
+        drawTableLabel(0.0, -1.6, '🌯 СТОЛ СБОРКИ');
 
-        // Окно выдачи (2.2, -1.8)
         drawBlock(1.5, -2.3, 1.4, 1.4, 10, '#22c55e', '#16a34a', '#15803d');
-        const servePos = iso(2.2, -1.6);
-        ctx.fillStyle = cookStep === 'ready_serve' ? '#fde047' : '#94a3b8';
-        ctx.font = 'bold 10px sans-serif';
-        ctx.fillText('🛎 ВЫДАЧА (+₴)', servePos.sx, servePos.sy - 16);
+        drawTableLabel(2.2, -1.6, '🛎 ВЫДАЧА (+₴)');
       }
     }
 
@@ -1480,7 +1475,6 @@
       const prevLoc = loc;
       const withCar = Boolean(options.withCar);
 
-      // Сохраняем текущую позицию игрока в покидаемой зоне
       if (prevLoc === 'street') {
         p.sx = p.x; p.sy = p.y;
         if (carZone === 'street') { car.sx = car.x; car.sy = car.y; }
@@ -1805,7 +1799,6 @@
         return;
       }
 
-      // Зона: улица ('street')
       const dDoor = Math.hypot(p.x - mainHouse.doorX, p.y - mainHouse.doorY);
       const dCar = carZone === 'street' ? Math.hypot(p.x - car.sx, p.y - car.sy) : Infinity;
       const dBike = bikeZone === 'street' ? Math.hypot(p.x - bike.sx, p.y - bike.sy) : Infinity;
