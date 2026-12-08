@@ -9,8 +9,23 @@
     body { margin: 0; overflow: hidden; background: #14181f; font-family: 'Segoe UI', Roboto, sans-serif; color: #fff; }
     canvas { display: block; width: 100vw; height: 100vh; }
     .choice-btn {
-      padding: 12px 18px; border-radius: 12px; border: 2px solid #fde047;
-      background: rgba(15, 23, 42, 0.95); color: #fff; font-weight: 800; font-size: 14px;
+      padding: 9px 13px; border-radius: 10px; border: 2px solid #fde047;
+      background: rgba(15, 23, 42, 0.96); color: #fff; font-weight: 800; font-size: 12px;
+    }
+    .panel-box {
+      display: none; position: fixed; bottom: 112px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.96); border: 2px solid #475569; border-radius: 14px;
+      padding: 10px 12px; z-index: 60; max-width: 94vw; box-shadow: 0 10px 25px rgba(0,0,0,0.65);
+    }
+    .panel-title { font-size: 12px; font-weight: 800; color: #fde047; margin-bottom: 8px; text-align: center; }
+    .panel-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .car-bar {
+      display: none; position: fixed; bottom: 104px; right: 18px;
+      gap: 6px; flex-wrap: wrap; max-width: 290px; justify-content: flex-end; z-index: 40;
+    }
+    .car-btn {
+      padding: 7px 10px; border-radius: 10px; border: 1px solid #94a3b8;
+      background: rgba(15, 23, 42, 0.9); color: #fff; font-weight: 800; font-size: 11px;
     }
   </style>
 </head>
@@ -21,21 +36,48 @@
 
   <canvas id="game"></canvas>
 
-  <div style="position:fixed;top:8px;left:12px;right:12px;display:flex;justify-content:space-between;background:rgba(15,23,42,0.85);border:1px solid #334155;border-radius:10px;padding:6px 14px;font-size:13px;font-weight:700;">
+  <div style="position:fixed;top:8px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;background:rgba(15,23,42,0.88);border:1px solid #334155;border-radius:10px;padding:6px 12px;font-size:12px;font-weight:700;">
     <div id="locLabel">🇺🇦 Киев: Район</div>
     <div>💵 <span id="money">500</span> ₴</div>
+    <div>⛽ <span id="fuelHud">100</span>%</div>
     <div>🌯 <span id="food">80</span>%</div>
     <div>⚡ <span id="energy">90</span>%</div>
   </div>
 
-  <div id="msg" style="position:fixed;top:46px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.75);border-radius:8px;padding:5px 14px;font-size:12px;color:#fde047;white-space:nowrap;">
-    Подойди к дому, ларьку или авто и жми ДЕЙСТВИЕ
+  <div id="msg" style="position:fixed;top:44px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.78);border-radius:8px;padding:5px 12px;font-size:11px;color:#fde047;white-space:nowrap;max-width:95vw;overflow:hidden;text-overflow:ellipsis;">
+    Подойди к дому, АЗС, ларьку или авто и жми ДЕЙСТВИЕ
   </div>
 
-  <div id="doorMenu" style="display:none;position:fixed;bottom:115px;left:50%;transform:translateX(-50%);gap:12px;z-index:50;">
-    <button class="choice-btn" id="enterHouse">🏠 В дом</button>
-    <button class="choice-btn" id="enterGarage">🚗 В гараж</button>
-    <button class="choice-btn" id="closeDoorMenu" style="border-color:#94a3b8;color:#cbd5e1;">✕</button>
+  <div id="doorMenu" class="panel-box">
+    <div class="panel-title">Выбор входа</div>
+    <div class="panel-grid">
+      <button class="choice-btn" id="enterHouse">🏠 В дом</button>
+      <button class="choice-btn" id="enterGarage">🚗 В гараж</button>
+      <button class="choice-btn" id="closeDoorMenu" style="border-color:#94a3b8;color:#cbd5e1;">✕</button>
+    </div>
+  </div>
+
+  <div id="carInvMenu" class="panel-box">
+    <div class="panel-title" id="carInvTitle">🎒 Инвентарь машины</div>
+    <div class="panel-grid" id="carInvList"></div>
+    <div style="margin-top:8px;text-align:center;">
+      <button class="choice-btn" id="closeCarInv" style="border-color:#94a3b8;color:#cbd5e1;padding:6px 14px;">Закрыть</button>
+    </div>
+  </div>
+
+  <div id="garageMenu" class="panel-box">
+    <div class="panel-title" id="garageTitle">🛠 Гараж</div>
+    <div class="panel-grid" id="garageList"></div>
+    <div style="margin-top:8px;text-align:center;">
+      <button class="choice-btn" id="closeGarageMenu" style="border-color:#94a3b8;color:#cbd5e1;padding:6px 14px;">Закрыть</button>
+    </div>
+  </div>
+
+  <div id="carControls" class="car-bar">
+    <button class="car-btn" id="btnEngine">🔑 Мотор: OFF</button>
+    <button class="car-btn" id="btnLights">💡 Свет: OFF</button>
+    <button class="car-btn" id="btnHorn">📢 Сигнал</button>
+    <button class="car-btn" id="btnCarInv">🎒 Авто</button>
   </div>
 
   <div id="joyZone" style="position:fixed;bottom:20px;left:24px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,0.12);border:2px solid rgba(255,255,255,0.25);touch-action:none;">
@@ -43,10 +85,10 @@
   </div>
 
   <div style="position:fixed;bottom:24px;right:24px;display:flex;gap:14px;align-items:center;">
-    <button id="punch" style="width:68px;height:68px;border-radius:50%;border:2px solid #fca5a5;background:rgba(239,68,68,0.85);color:#fff;font-weight:900;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,0.5);">
+    <button id="punch" style="width:66px;height:66px;border-radius:50%;border:2px solid #fca5a5;background:rgba(239,68,68,0.85);color:#fff;font-weight:900;font-size:11px;box-shadow:0 4px 12px rgba(0,0,0,0.5);">
       👊<br>УДАР
     </button>
-    <button id="act" style="width:76px;height:76px;border-radius:50%;border:2px solid #fef08a;background:rgba(245,158,11,0.9);color:#111;font-weight:900;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,0.5);">
+    <button id="act" style="width:74px;height:74px;border-radius:50%;border:2px solid #fef08a;background:rgba(245,158,11,0.9);color:#111;font-weight:900;font-size:11px;box-shadow:0 4px 12px rgba(0,0,0,0.5);">
       ✋<br>ДЕЙСТВИЕ
     </button>
   </div>
@@ -82,11 +124,41 @@
     let money = 500, food = 80, energy = 90;
     let loc = 'street';
     let carInGarage = false;
-    const p = { x: 0, y: 0, inCar: false, punchTime: 0 };
+    let onBike = false;
+    let bikeInGarage = true;
+    let hasLicense = false;
+
+    const p = { x: 0, y: 0, inCar: false, punchTime: 0, carriedCanister: null };
     const cam = { x: p.x, y: p.y };
-    const car = { x: 1.5, y: 2.5, angle: 0 };
+    const bike = { x: -1.2, y: 1.4, angle: 0 };
+
+    const carColors = [
+      { name: 'Синий', top: '#3b82f6', left: '#2563eb', right: '#1d4ed8', cabTop: '#bae6fd', cabSide: '#60a5fa' },
+      { name: 'Красный', top: '#ef4444', left: '#dc2626', right: '#b91c1c', cabTop: '#fecaca', cabSide: '#f87171' },
+      { name: 'Белый', top: '#f8fafc', left: '#cbd5e1', right: '#94a3b8', cabTop: '#e0f2fe', cabSide: '#7dd3fc' },
+      { name: 'Графит', top: '#475569', left: '#334155', right: '#1e293b', cabTop: '#cbd5e1', cabSide: '#64748b' }
+    ];
+    let carColorIdx = 0;
+    let rimStyleIdx = 0;
+
+    const car = {
+      x: 1.5, y: 2.5, angle: 0, speed: 0,
+      engineOn: false, lightsOn: false, braking: false,
+      turnSignal: null, hornUntil: 0,
+      fuel: 100, condition: 100,
+      canisterFuel: 0, hasCanister: true,
+      spares: 1, extinguisher: 1, medkit: 1, weapon: null
+    };
+
+    const garageStock = {
+      canisters: [0, 0, 0, 0, 0],
+      spares: 2,
+      medkits: 2,
+      extinguishers: 1
+    };
 
     const mainHouse = { x: 2.5, y: -2.5, w: 3.2, d: 2.6, h: 46, doorX: 3.5, doorY: 0.4 };
+    const gasStation = { x: -11.5, y: -2.5, w: 2.4, d: 2.0, h: 36 };
     const kiosks = [
       { x: -2.5, y: -1.5, w: 1.4, d: 1.4 },
       { x: 10.0, y: -6.0, w: 1.4, d: 1.4 },
@@ -136,6 +208,40 @@
       }
     } catch (err) {
       document.getElementById('msg').textContent = 'Офлайн-режим: сеть недоступна';
+    }
+
+    function setMsg(text) {
+      document.getElementById('msg').textContent = text;
+    }
+
+    function syncHud() {
+      document.getElementById('money').textContent = money;
+      document.getElementById('fuelHud').textContent = Math.round(car.fuel);
+      document.getElementById('food').textContent = Math.round(food);
+      document.getElementById('energy').textContent = Math.round(energy);
+
+      const controls = document.getElementById('carControls');
+      controls.style.display = (p.inCar && loc === 'street') ? 'flex' : 'none';
+      document.getElementById('btnEngine').textContent = car.engineOn ? '🔑 Мотор: ON' : '🔑 Мотор: OFF';
+      document.getElementById('btnLights').textContent = car.lightsOn ? '💡 Свет: ON' : '💡 Свет: OFF';
+    }
+
+    function playHornSound() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ac = new AudioCtx();
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(340, ac.currentTime);
+        gain.gain.setValueAtTime(0.08, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.28);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + 0.28);
+      } catch (e) {}
     }
 
     const joy = { active: false, dx: 0, dy: 0 };
@@ -206,11 +312,31 @@
     }
 
     function drawCarAt(x, y, ang = 0) {
+      const col = carColors[carColorIdx] || carColors[0];
       const c = Math.cos(ang), s = Math.sin(ang);
       const localToWorld = (lx, ly) => ({
         x: x + lx * c - ly * s,
         y: y + lx * s + ly * c
       });
+
+      if (car.lightsOn && car.engineOn) {
+        for (const side of [-0.24, 0.24]) {
+          const f = localToWorld(0.66, side);
+          const tip1 = localToWorld(2.2, side - 0.35);
+          const tip2 = localToWorld(2.2, side + 0.35);
+          const pf = iso(f.x, f.y);
+          const pt1 = iso(tip1.x, tip1.y);
+          const pt2 = iso(tip2.x, tip2.y);
+
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.18)';
+          ctx.beginPath();
+          ctx.moveTo(pf.sx, pf.sy - 5);
+          ctx.lineTo(pt1.sx, pt1.sy - 2);
+          ctx.lineTo(pt2.sx, pt2.sy - 2);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
 
       const wheels = [
         { lx: 0.34, ly: -0.40 },
@@ -218,23 +344,60 @@
         { lx: -0.34, ly: -0.40 },
         { lx: -0.34, ly: 0.40 }
       ];
+      const rimColor = rimStyleIdx === 0 ? '#111827' : '#cbd5e1';
       for (const w of wheels) {
         const wp = localToWorld(w.lx, w.ly);
-        drawIsoPrism(wp.x, wp.y, 0.24, 0.14, 7, ang, '#111827', '#090d16', '#1f2937');
+        drawIsoPrism(wp.x, wp.y, 0.24, 0.14, 7, ang, rimColor, '#090d16', '#1f2937');
       }
 
-      drawIsoPrism(x, y, 1.26, 0.76, 11, ang, '#3b82f6', '#2563eb', '#1d4ed8');
+      drawIsoPrism(x, y, 1.26, 0.76, 11, ang, col.top, col.left, col.right);
 
       const cab = localToWorld(-0.08, 0);
-      drawIsoPrism(cab.x, cab.y, 0.64, 0.64, 18, ang, '#bae6fd', '#60a5fa', '#3b82f6');
+      drawIsoPrism(cab.x, cab.y, 0.64, 0.64, 18, ang, col.cabTop, col.cabSide, col.left);
 
       const hl1 = localToWorld(0.64, -0.24);
       const hl2 = localToWorld(0.64, 0.24);
       const p1 = iso(hl1.x, hl1.y);
       const p2 = iso(hl2.x, hl2.y);
-      ctx.fillStyle = '#fde047';
+      ctx.fillStyle = car.lightsOn ? '#fef08a' : '#ca8a04';
       ctx.beginPath(); ctx.arc(p1.sx, p1.sy - 6, 3, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(p2.sx, p2.sy - 6, 3, 0, Math.PI * 2); ctx.fill();
+
+      const blinkOn = Math.floor(Date.now() / 260) % 2 === 0;
+      const rearL = localToWorld(-0.64, -0.26);
+      const rearR = localToWorld(-0.64, 0.26);
+      const prL = iso(rearL.x, rearL.y);
+      const prR = iso(rearR.x, rearR.y);
+
+      ctx.fillStyle = car.braking ? '#ff2a2a' : '#7f1d1d';
+      ctx.beginPath(); ctx.arc(prL.sx, prL.sy - 6, 2.8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(prR.sx, prR.sy - 6, 2.8, 0, Math.PI * 2); ctx.fill();
+
+      if (blinkOn && car.turnSignal === 'left') {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(prL.sx, prL.sy - 10, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+      if (blinkOn && car.turnSignal === 'right') {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(prR.sx, prR.sy - 10, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+
+      if (Date.now() < car.hornUntil) {
+        const topPos = iso(x, y);
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('📢 БИ-БИП!', topPos.sx, topPos.sy - 36);
+      }
+    }
+
+    function drawBikeAt(x, y, ang = 0) {
+      drawIsoPrism(x, y, 0.85, 0.22, 8, ang, '#22c55e', '#16a34a', '#15803d');
+      const topPos = iso(x, y);
+      ctx.fillStyle = '#bbf7d0';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.carriedCanister !== null && onBike ? '🚲+🛢️' : '🚲', topPos.sx, topPos.sy - 16);
     }
 
     function drawRoads() {
@@ -297,6 +460,7 @@
       if (loc !== 'street') return false;
       const obstacles = [
         { x: mainHouse.x, y: mainHouse.y, w: mainHouse.w, d: mainHouse.d },
+        { x: gasStation.x, y: gasStation.y, w: gasStation.w, d: gasStation.d },
         ...buildings,
         ...kiosks
       ];
@@ -339,7 +503,15 @@
         drawBlock(-2.5, -2.5, 2.2, 1.4, 8, '#f8fafc', '#cbd5e1', '#94a3b8');
         drawBlock(-2.4, -2.4, 0.6, 1.2, 10, '#f59e0b', '#d97706', '#b45309');
       } else if (loc === 'garage') {
-        drawBlock(1.5, -2.2, 1.4, 1.8, 12, '#64748b', '#475569', '#334155');
+        drawBlock(1.6, -2.6, 1.8, 2.2, 12, '#64748b', '#475569', '#334155');
+        const shelfPos = iso(2.5, -1.5);
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillText('🛠 ГАРАЖ / ПОЛКА (ДЕЙСТВИЕ)', shelfPos.sx, shelfPos.sy - 16);
+
+        if (bikeInGarage && !onBike) {
+          drawBikeAt(-2.2, -1.4, 0.4);
+        }
         if (carInGarage) {
           drawCarAt(p.x, p.y, 0);
         }
@@ -366,54 +538,217 @@
       ctx.fillStyle = '#334155';
       ctx.beginPath(); ctx.arc(pos.sx, pos.sy - 34, 6, Math.PI, 0); ctx.fill();
 
-      if (label) {
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 11px sans-serif';
+      const badge = p.carriedCanister !== null ? `🛢️${p.carriedCanister}%` : '';
+      if (label || badge) {
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 10px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(label, pos.sx, pos.sy - 44);
+        ctx.fillText(`${label ? label + ' ' : ''}${badge}`.trim(), pos.sx, pos.sy - 44);
       }
     }
 
     const doorMenu = document.getElementById('doorMenu');
+    const carInvMenu = document.getElementById('carInvMenu');
+    const garageMenu = document.getElementById('garageMenu');
     const enterHouseBtn = document.getElementById('enterHouse');
     const enterGarageBtn = document.getElementById('enterGarage');
 
+    function closeAllMenus() {
+      doorMenu.style.display = 'none';
+      carInvMenu.style.display = 'none';
+      garageMenu.style.display = 'none';
+    }
+
     function openDoorMenuForCar() {
+      closeAllMenus();
       enterHouseBtn.style.display = 'none';
       enterGarageBtn.style.display = 'inline-block';
       enterGarageBtn.textContent = '🚗 Заехать в гараж';
-      doorMenu.style.display = 'flex';
-      document.getElementById('msg').textContent = 'Нажми «Заехать в гараж», чтобы загнать авто';
+      doorMenu.style.display = 'block';
+      setMsg('Нажми «Заехать в гараж», чтобы загнать авто');
     }
 
     function openDoorMenuForFoot() {
+      closeAllMenus();
       enterHouseBtn.style.display = 'inline-block';
       enterGarageBtn.style.display = 'inline-block';
       enterGarageBtn.textContent = '🚗 В гараж';
-      doorMenu.style.display = 'flex';
-      document.getElementById('msg').textContent = 'Выбери: зайти в дом или в гараж';
+      doorMenu.style.display = 'block';
+      setMsg('Выбери: зайти в дом или в гараж');
+    }
+
+    function renderCarInventory() {
+      const list = document.getElementById('carInvList');
+      document.getElementById('carInvTitle').textContent =
+        `🎒 Авто (Бак: ${Math.round(car.fuel)}% | Сост: ${Math.round(car.condition)}% | Права: ${hasLicense ? 'есть' : 'нет'})`;
+      list.innerHTML = '';
+
+      const addBtn = (text, fn) => {
+        const b = document.createElement('button');
+        b.className = 'choice-btn';
+        b.textContent = text;
+        b.onclick = () => { fn(); renderCarInventory(); syncHud(); };
+        list.appendChild(b);
+      };
+
+      if (car.hasCanister) {
+        addBtn(`🛢️ Канистра (${car.canisterFuel}%) -> В бак`, () => {
+          if (car.canisterFuel <= 0) return setMsg('Канистра в авто пустая!');
+          const take = Math.min(100 - car.fuel, car.canisterFuel);
+          car.fuel += take;
+          car.canisterFuel -= take;
+          setMsg(`Залито +${Math.round(take)}% бензина в бак`);
+        });
+        addBtn('🤲 Взять канистру с собой', () => {
+          if (p.carriedCanister !== null) return setMsg('Ты уже несёшь канистру!');
+          p.carriedCanister = car.canisterFuel;
+          car.hasCanister = false;
+          car.canisterFuel = 0;
+          setMsg('Взял канистру из авто с собой');
+        });
+      } else if (p.carriedCanister !== null) {
+        addBtn(`📥 Положить канистру (${p.carriedCanister}%) в авто`, () => {
+          car.hasCanister = true;
+          car.canisterFuel = p.carriedCanister;
+          p.carriedCanister = null;
+          setMsg('Положил канистру в машину');
+        });
+      }
+
+      addBtn(`🛞 Запаска (${car.spares})`, () => {
+        if (car.spares <= 0) return setMsg('Запасок в авто не осталось');
+        car.spares -= 1;
+        car.condition = Math.min(100, car.condition + 35);
+        setMsg('Поставил запаску (+35% состояния)');
+      });
+
+      addBtn(`🧯 Огнетушитель (${car.extinguisher})`, () => {
+        if (car.extinguisher <= 0) return setMsg('Огнетушителя нет');
+        car.extinguisher -= 1;
+        setMsg('Огнетушитель готов к тушению возгорания');
+      });
+
+      addBtn(`🩹 Аптечка (${car.medkit})`, () => {
+        if (car.medkit <= 0) return setMsg('Аптечек нет');
+        car.medkit -= 1;
+        energy = Math.min(100, energy + 35);
+        setMsg('Использовал аптечку (+35% энергии)');
+      });
+
+      addBtn(`🔫 Оружие: ${car.weapon || 'нет'}`, () => {
+        setMsg(car.weapon ? `В багажнике: ${car.weapon}` : 'В багажнике пока пусто (заготовка)');
+      });
+    }
+
+    function openCarInventory() {
+      closeAllMenus();
+      renderCarInventory();
+      carInvMenu.style.display = 'block';
+    }
+
+    function renderGarageMenu() {
+      const list = document.getElementById('garageList');
+      const fullCount = garageStock.canisters.filter(v => v > 0).length;
+      document.getElementById('garageTitle').textContent =
+        `🛠 Гараж | Канистр: 5 (полных: ${fullCount}) | Запасок: ${garageStock.spares} | Сост. авто: ${Math.round(car.condition)}%`;
+      list.innerHTML = '';
+
+      const addBtn = (text, fn) => {
+        const b = document.createElement('button');
+        b.className = 'choice-btn';
+        b.textContent = text;
+        b.onclick = () => { fn(); renderGarageMenu(); syncHud(); };
+        list.appendChild(b);
+      };
+
+      addBtn('🤲 Взять канистру из гаража', () => {
+        if (p.carriedCanister !== null) return setMsg('Ты уже несёшь канистру!');
+        const idx = garageStock.canisters.findIndex(v => v > 0);
+        const pickIdx = idx >= 0 ? idx : 0;
+        p.carriedCanister = garageStock.canisters[pickIdx];
+        garageStock.canisters[pickIdx] = 0;
+        setMsg(`Взял канистру (${p.carriedCanister}%) из гаража`);
+      });
+
+      if (p.carriedCanister !== null) {
+        addBtn(`📥 Оставить канистру (${p.carriedCanister}%) в гараже`, () => {
+          const emptyIdx = garageStock.canisters.findIndex(v => v === 0);
+          const putIdx = emptyIdx >= 0 ? emptyIdx : 0;
+          garageStock.canisters[putIdx] = Math.max(garageStock.canisters[putIdx], p.carriedCanister);
+          p.carriedCanister = null;
+          setMsg('Оставил канистру в гараже');
+        });
+      }
+
+      addBtn('🔧 Ключи: ремонт и подкачка', () => {
+        car.condition = 100;
+        setMsg('Подкачал колёса и подремонтировал авто (100%)');
+      });
+
+      addBtn(`🎨 Цвет: ${carColors[carColorIdx].name}`, () => {
+        carColorIdx = (carColorIdx + 1) % carColors.length;
+        setMsg(`Перекрасил машину: ${carColors[carColorIdx].name}`);
+      });
+
+      addBtn(`⚙ Диски: ${rimStyleIdx === 0 ? 'Чёрные' : 'Хром'}`, () => {
+        rimStyleIdx = (rimStyleIdx + 1) % 2;
+        setMsg('Сменил диски на полке гаража');
+      });
+
+      addBtn(`🛞 Забрать запаску (${garageStock.spares})`, () => {
+        if (garageStock.spares <= 0) return setMsg('На полке нет запасок');
+        garageStock.spares -= 1;
+        car.spares += 1;
+        setMsg('Забрал запаску в машину');
+      });
+
+      addBtn(`🩹 Взять аптечку (${garageStock.medkits})`, () => {
+        if (garageStock.medkits <= 0) return setMsg('Аптечек на полке нет');
+        garageStock.medkits -= 1;
+        car.medkit += 1;
+        setMsg('Переложил аптечку в авто');
+      });
+
+      addBtn('🚲 Выкатить велик', () => {
+        bikeInGarage = false;
+        onBike = true;
+        setLocation('street');
+        bike.x = mainHouse.doorX - 1.0;
+        bike.y = mainHouse.doorY + 1.0;
+        p.x = bike.x;
+        p.y = bike.y;
+        setMsg('Выкатил велик из гаража на улицу!');
+      });
+    }
+
+    function openGarageMenu() {
+      closeAllMenus();
+      renderGarageMenu();
+      garageMenu.style.display = 'block';
     }
 
     function setLocation(nextLoc) {
       const prevLoc = loc;
       loc = nextLoc;
-      doorMenu.style.display = 'none';
+      closeAllMenus();
       const label = document.getElementById('locLabel');
-      const msg = document.getElementById('msg');
 
       if (loc === 'house') {
         p.inCar = false;
+        onBike = false;
         p.x = 0; p.y = 1.5;
         label.textContent = '🏠 Киев: Внутри дома';
-        msg.textContent = 'Ты в доме. Подойди к выходу и жми ДЕЙСТВИЕ';
+        setMsg('Ты в доме. Подойди к выходу и жми ДЕЙСТВИЕ');
       } else if (loc === 'garage') {
+        onBike = false;
         if (prevLoc === 'street' && p.inCar) {
           carInGarage = true;
+          car.engineOn = false;
           p.x = -0.8; p.y = 0.5;
-          msg.textContent = '🚗 Заехал в гараж на машине!';
+          setMsg('🚗 Заехал в гараж на машине!');
         } else {
           p.x = 0; p.y = 1.5;
-          msg.textContent = 'Ты в гараже. Подойди к выходу и жми ДЕЙСТВИЕ';
+          setMsg('Ты в гараже. У полки 🛠 жми ДЕЙСТВИЕ');
         }
         label.textContent = '🚗 Киев: Гараж';
       } else {
@@ -424,19 +759,44 @@
           p.x = car.x;
           p.y = car.y;
           p.inCar = true;
-          msg.textContent = '🚗 Выехал из гаража на улицу!';
+          setMsg('🚗 Выехал из гаража на улицу!');
         } else {
           p.x = mainHouse.doorX;
           p.y = mainHouse.doorY + 0.9;
-          msg.textContent = 'Снова на улице';
+          setMsg('Снова на улице');
         }
         label.textContent = '🇺🇦 Киев: Район';
       }
+      syncHud();
     }
 
     enterHouseBtn.onclick = () => setLocation('house');
     enterGarageBtn.onclick = () => setLocation('garage');
-    document.getElementById('closeDoorMenu').onclick = () => { doorMenu.style.display = 'none'; };
+    document.getElementById('closeDoorMenu').onclick = closeAllMenus;
+    document.getElementById('closeCarInv').onclick = closeAllMenus;
+    document.getElementById('closeGarageMenu').onclick = closeAllMenus;
+
+    document.getElementById('btnEngine').onclick = () => {
+      if (car.fuel <= 0 && !car.engineOn) {
+        return setMsg('Нет бензина! Заправь бак или залей из канистры');
+      }
+      car.engineOn = !car.engineOn;
+      setMsg(car.engineOn ? '🔑 Мотор заведён!' : '🔑 Мотор заглушён');
+      syncHud();
+    };
+
+    document.getElementById('btnLights').onclick = () => {
+      car.lightsOn = !car.lightsOn;
+      setMsg(car.lightsOn ? '💡 Фары включены' : '💡 Фары выключены');
+    };
+
+    document.getElementById('btnHorn').onclick = () => {
+      car.hornUntil = Date.now() + 450;
+      playHornSound();
+      setMsg('📢 Сигнал!');
+    };
+
+    document.getElementById('btnCarInv').onclick = openCarInventory;
 
     const jZone = document.getElementById('joyZone');
     const jStick = document.getElementById('joyStick');
@@ -464,23 +824,31 @@
     document.getElementById('punch').onclick = () => {
       if (p.inCar || loc !== 'street') return;
       p.punchTime = Date.now() + 220;
-      document.getElementById('msg').textContent = '👊 Хук справа!';
+      setMsg('👊 Хук справа!');
     };
 
     document.getElementById('act').onclick = () => {
-      const msg = document.getElementById('msg');
+      if (loc === 'house') {
+        if (Math.hypot(p.x - 0, p.y - 3.2) < 1.8) setLocation('street');
+        else setMsg('Подойди к выходу внизу комнаты');
+        return;
+      }
 
-      if (loc === 'house' || loc === 'garage') {
+      if (loc === 'garage') {
         if (Math.hypot(p.x - 0, p.y - 3.2) < 1.8) {
           setLocation('street');
+        } else if (Math.hypot(p.x - 2.5, p.y - (-1.5)) < 2.2) {
+          openGarageMenu();
         } else {
-          msg.textContent = 'Подойди к выходу внизу комнаты';
+          setMsg('Подойди к полке гаража или к выходу');
         }
         return;
       }
 
       const dDoor = Math.hypot(p.x - mainHouse.doorX, p.y - mainHouse.doorY);
       const dCar = Math.hypot(p.x - car.x, p.y - car.y);
+      const dBike = Math.hypot(p.x - bike.x, p.y - bike.y);
+      const dGas = Math.hypot(p.x - (gasStation.x + gasStation.w / 2), p.y - (gasStation.y + gasStation.d / 2));
       const nearKiosk = kiosks.some(k => Math.hypot(p.x - (k.x + k.w / 2), p.y - (k.y + k.d / 2)) < 1.8);
 
       if (p.inCar && dDoor < 2.3) {
@@ -492,52 +860,112 @@
         if (!isBlocked(exitX, exitY, 0.25)) {
           p.x = exitX; p.y = exitY;
         }
-        msg.textContent = 'Ты вышел из машины во дворе';
+        setMsg('Вышел из машины во дворе');
+        syncHud();
+      } else if (onBike) {
+        onBike = false;
+        p.x = bike.x - 0.7; p.y = bike.y;
+        setMsg('Слез с велосипеда');
+      } else if (dGas < 2.3) {
+        if (p.carriedCanister !== null) {
+          if (money >= 60) {
+            money -= 60;
+            p.carriedCanister = 100;
+            setMsg('⛽ Заправил канистру в руках (-60 ₴)!');
+          } else {
+            setMsg('Нужно 60 ₴ на заправку канистры');
+          }
+        } else if (money >= 100) {
+          money -= 100;
+          car.fuel = 100;
+          if (car.hasCanister) car.canisterFuel = 100;
+          setMsg('⛽ Бак (и канистра в авто) заправлены до 100% (-100 ₴)');
+        } else {
+          setMsg('Нужно 100 ₴ на заправку бака');
+        }
+        syncHud();
       } else if (dDoor < 1.6) {
         openDoorMenuForFoot();
       } else if (!carInGarage && dCar < 1.4) {
         p.inCar = true;
-        msg.textContent = '🚗 Ты за рулём! Крути стик, чтобы ехать и поворачивать';
+        setMsg(hasLicense ? '🚗 За рулём! Заведи мотор' : '🚗 За рулём (прав нет — риск при проверке полицией)');
+        syncHud();
+      } else if (!bikeInGarage && dBike < 1.3) {
+        onBike = true;
+        setMsg('🚲 Сел на велик! Без бензина и прав');
       } else if (nearKiosk) {
         if (money >= 80) {
           money -= 80; food = Math.min(100, food + 30); energy = Math.min(100, energy + 15);
-          document.getElementById('money').textContent = money;
-          document.getElementById('food').textContent = food;
-          document.getElementById('energy').textContent = energy;
-          msg.textContent = '🌯 Купил киевскую шаурму (-80 ₴)! Сытость +30%';
+          setMsg('🌯 Купил киевскую шаурму (-80 ₴)! Сытость +30%');
         } else {
-          msg.textContent = 'Не хватает гривен на шаурму (нужно 80 ₴)!';
+          setMsg('Не хватает гривен на шаурму (нужно 80 ₴)!');
         }
+        syncHud();
       } else {
-        msg.textContent = 'Подойди к двери дома, ларьку 🌯 или к машине 🚗';
+        setMsg('Подойди к двери дома, АЗС ⛽, ларьку 🌯 или авто 🚗');
       }
     };
 
+    let lastFuelTick = Date.now();
+
     function loop() {
-      const sp = p.inCar ? 0.095 : 0.05;
-      const worldDx = (joy.dx * 0.5 + joy.dy * 0.5) * sp * 1.4;
-      const worldDy = (joy.dy * 0.5 - joy.dx * 0.5) * sp * 1.4;
+      const now = Date.now();
+      const dtSec = (now - lastFuelTick) / 1000;
+      lastFuelTick = now;
+
+      const worldDx = (joy.dx * 0.5 + joy.dy * 0.5) * 1.4;
+      const worldDy = (joy.dy * 0.5 - joy.dx * 0.5) * 1.4;
       const mag = Math.hypot(worldDx, worldDy);
 
       const minB = loc === 'street' ? WORLD_MIN + 1 : -3.4;
       const maxB = loc === 'street' ? WORLD_MAX - 1 : 3.4;
 
-      if (mag > 0.002) {
-        if (p.inCar && loc === 'street') {
+      if (loc === 'street' && car.engineOn && !carInGarage) {
+        const burnRate = (p.inCar && mag > 0.05) ? 1.8 : 0.45;
+        car.fuel = Math.max(0, car.fuel - burnRate * dtSec);
+        if (car.fuel <= 0) {
+          car.engineOn = false;
+          setMsg('⛽ Бензин закончился! Мотор заглох');
+        }
+        syncHud();
+      }
+
+      if (p.inCar && loc === 'street') {
+        const canDrive = car.engineOn && car.fuel > 0;
+        if (mag > 0.02 && canDrive) {
           const targetAngle = Math.atan2(worldDy, worldDx);
           let diff = targetAngle - car.angle;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
           car.angle += diff * 0.16;
 
+          if (Math.abs(diff) > 0.25) {
+            car.turnSignal = diff > 0 ? 'right' : 'left';
+          } else {
+            car.turnSignal = null;
+          }
+
+          car.braking = false;
           const turnFactor = Math.max(0.45, 1 - Math.abs(diff) / Math.PI);
-          const moveX = Math.cos(car.angle) * mag * turnFactor;
-          const moveY = Math.sin(car.angle) * mag * turnFactor;
-          moveEntity(car, moveX, moveY, minB, maxB, 0.55);
+          const step = 0.095 * mag * turnFactor;
+          moveEntity(car, Math.cos(car.angle) * step, Math.sin(car.angle) * step, minB, maxB, 0.55);
           p.x = car.x; p.y = car.y;
         } else {
-          moveEntity(p, worldDx, worldDy, minB, maxB, 0.25);
+          car.turnSignal = null;
+          car.braking = mag <= 0.02 && canDrive;
         }
+      } else if (onBike && loc === 'street') {
+        if (mag > 0.002) {
+          const targetAngle = Math.atan2(worldDy, worldDx);
+          let diff = targetAngle - bike.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          bike.angle += diff * 0.2;
+          moveEntity(bike, worldDx * 0.075, worldDy * 0.075, minB, maxB, 0.3);
+          p.x = bike.x; p.y = bike.y;
+        }
+      } else if (mag > 0.002) {
+        moveEntity(p, worldDx * 0.05, worldDy * 0.05, minB, maxB, 0.25);
       }
 
       cam.x += (p.x - cam.x) * 0.18;
@@ -559,8 +987,18 @@
         ctx.textAlign = 'center';
         ctx.fillText('🏠/🚗 ДВЕРЬ', dPos.sx, dPos.sy - 6);
 
+        drawBlock(gasStation.x, gasStation.y, gasStation.w, gasStation.d, gasStation.h, '#38bdf8', '#0284c7', '#0369a1');
+        const gPos = iso(gasStation.x + gasStation.w / 2, gasStation.y + gasStation.d / 2);
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText('⛽ АЗС', gPos.sx, gPos.sy - 42);
+
         for (const k of kiosks) {
           drawBlock(k.x, k.y, k.w, k.d, 34, '#f59e0b', '#d97706', '#b45309');
+        }
+
+        if (!bikeInGarage) {
+          drawBikeAt(bike.x, bike.y, bike.angle);
         }
 
         if (!carInGarage) {
@@ -586,13 +1024,14 @@
       if (!(p.inCar && loc === 'garage' && carInGarage)) {
         if (!p.inCar || loc !== 'street') {
           const isMoving = mag > 0.002;
-          const punching = Date.now() < p.punchTime;
-          drawPerson(p.x, p.y, isMoving, punching, '#0f172a', '');
+          const punching = now < p.punchTime;
+          drawPerson(p.x, p.y, isMoving, punching, onBike ? '#16a34a' : '#0f172a', onBike ? 'Велик' : '');
         }
       }
 
       requestAnimationFrame(loop);
     }
+    syncHud();
     loop();
   </script>
 </body>
