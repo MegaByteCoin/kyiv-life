@@ -128,8 +128,20 @@
       drawBlock(car.x - 0.5, car.y - 0.35, 1.0, 0.7, 16, '#3b82f6', '#2563eb', '#1d4ed8');
       drawBlock(car.x - 0.25, car.y - 0.3, 0.5, 0.6, 24, '#93c5fd', '#60a5fa', '#3b82f6');
 
-      if (!p.inCar) {
-        drawBlock(p.x - 0.2, p.y - 0.2, 0.4, 0.4, 24, '#fde047', '#eab308', '#ca8a04');
+            if (!p.inCar) {
+        const walk = (dx !== 0 || dy !== 0) ? Math.sin(Date.now() / 110) * 0.08 : 0;
+        drawBlock(p.x - 0.14, p.y - 0.08 + walk, 0.12, 0.14, 12, '#1e3a8a', '#172554', '#1e40af');
+        drawBlock(p.x + 0.02, p.y - 0.08 - walk, 0.12, 0.14, 12, '#1e3a8a', '#172554', '#1e40af');
+        const pos = iso(p.x, p.y);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(pos.sx - 7, pos.sy - 26, 14, 14);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(pos.sx - 10, pos.sy - 25 + walk * 20, 3, 11);
+        ctx.fillRect(pos.sx + 7, pos.sy - 25 - walk * 20, 3, 11);
+        ctx.fillStyle = '#fcd34d';
+        ctx.beginPath(); ctx.arc(pos.sx, pos.sy - 32, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.beginPath(); ctx.arc(pos.sx, pos.sy - 34, 6, Math.PI, 0); ctx.fill();
       }
 
       requestAnimationFrame(loop);
