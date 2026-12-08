@@ -8,6 +8,10 @@
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body { margin: 0; overflow: hidden; background: #14181f; font-family: 'Segoe UI', Roboto, sans-serif; color: #fff; }
     canvas { display: block; width: 100vw; height: 100vh; }
+    .choice-btn {
+      padding: 12px 18px; border-radius: 12px; border: 2px solid #fde047;
+      background: rgba(15, 23, 42, 0.95); color: #fff; font-weight: 800; font-size: 14px;
+    }
   </style>
 </head>
 <body>
@@ -18,14 +22,20 @@
   <canvas id="game"></canvas>
 
   <div style="position:fixed;top:8px;left:12px;right:12px;display:flex;justify-content:space-between;background:rgba(15,23,42,0.85);border:1px solid #334155;border-radius:10px;padding:6px 14px;font-size:13px;font-weight:700;">
-    <div>🇺🇦 Киев: Район</div>
+    <div id="locLabel">🇺🇦 Киев: Район</div>
     <div>💵 <span id="money">500</span> ₴</div>
     <div>🌯 <span id="food">80</span>%</div>
     <div>⚡ <span id="energy">90</span>%</div>
   </div>
 
   <div id="msg" style="position:fixed;top:46px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.75);border-radius:8px;padding:5px 14px;font-size:12px;color:#fde047;white-space:nowrap;">
-    Подойди к ларьку или авто и жми ДЕЙСТВИЕ
+    Подойди к дому, ларьку или авто и жми ДЕЙСТВИЕ
+  </div>
+
+  <div id="doorMenu" style="display:none;position:fixed;bottom:115px;left:50%;transform:translateX(-50%);gap:12px;z-index:50;">
+    <button class="choice-btn" id="enterHouse">🏠 В дом</button>
+    <button class="choice-btn" id="enterGarage">🚗 В гараж</button>
+    <button class="choice-btn" id="closeDoorMenu" style="border-color:#94a3b8;color:#cbd5e1;">✕</button>
   </div>
 
   <div id="joyZone" style="position:fixed;bottom:20px;left:24px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,0.12);border:2px solid rgba(255,255,255,0.25);touch-action:none;">
@@ -63,16 +73,17 @@
     const WORLD_MAX = 25;
 
     let money = 500, food = 80, energy = 90;
+    let loc = 'street';
     const p = { x: 0, y: 0, inCar: false, punchTime: 0 };
     const cam = { x: p.x, y: p.y };
     const car = { x: 1.5, y: 2.5 };
 
+    const mainHouse = { x: 2.5, y: -2.5, w: 3.2, d: 2.6, h: 46, doorX: 3.5, doorY: 0.4 };
     const kiosks = [
       { x: -2.5, y: -1.5 },
       { x: 10.0, y: -6.0 },
       { x: -12.0, y: 9.0 }
     ];
-
     const buildings = [
       { x: -5.5, y: -5.5, w: 3.5, d: 2.5, h: 95, top: '#94a3b8', left: '#64748b', right: '#475569' },
       { x: 7.0, y: -9.0, w: 4.5, d: 3.5, h: 110, top: '#94a3b8', left: '#64748b', right: '#475569' },
@@ -91,17 +102,18 @@
     room.on('broadcast', { event: 'pos' }, ({ payload }) => {
       if (payload.id === myId) return;
       if (!others[payload.id]) {
-        others[payload.id] = { x: payload.x, y: payload.y, tx: payload.x, ty: payload.y, inCar: payload.inCar, t: Date.now() };
+        others[payload.id] = { x: payload.x, y: payload.y, tx: payload.x, ty: payload.y, inCar: payload.inCar, loc: payload.loc || 'street', t: Date.now() };
       } else {
         others[payload.id].tx = payload.x;
         others[payload.id].ty = payload.y;
         others[payload.id].inCar = payload.inCar;
+        others[payload.id].loc = payload.loc || 'street';
         others[payload.id].t = Date.now();
       }
     }).subscribe();
 
     setInterval(() => {
-      room.send({ type: 'broadcast', event: 'pos', payload: { id: myId, x: p.x, y: p.y, inCar: p.inCar } });
+      room.send({ type: 'broadcast', event: 'pos', payload: { id: myId, x: p.x, y: p.y, inCar: p.inCar, loc } });
       for (const id in others) if (Date.now() - others[id].t > 5000) delete others[id];
     }, 100);
 
@@ -148,6 +160,25 @@
       }
     }
 
+    function drawInterior(floorColor, wallColor) {
+      drawBlock(-4, -4, 8, 8, 4, floorColor, '#1e293b', '#0f172a');
+      drawBlock(-4.3, -4.3, 8.6, 0.3, 36, wallColor, '#475569', '#334155');
+      drawBlock(-4.3, -4.3, 0.3, 8.6, 36, wallColor, '#475569', '#334155');
+
+      const exitPos = iso(0, 3.2);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🚪 ВЫХОД (ДЕЙСТВИЕ)', exitPos.sx, exitPos.sy - 8);
+
+      if (loc === 'house') {
+        drawBlock(-2.5, -2.5, 2.2, 1.4, 8, '#f8fafc', '#cbd5e1', '#94a3b8');
+        drawBlock(-2.4, -2.4, 0.6, 1.2, 10, '#f59e0b', '#d97706', '#b45309');
+      } else if (loc === 'garage') {
+        drawBlock(1.2, -1.5, 1.8, 2.2, 12, '#64748b', '#475569', '#334155');
+      }
+    }
+
     function drawPerson(x, y, isMoving, punching, shirtColor, label) {
       const walk = isMoving ? Math.sin(Date.now() / 110) * 0.08 : 0;
       drawBlock(x - 0.14, y - 0.08 + walk, 0.12, 0.14, 12, '#1e3a8a', '#172554', '#1e40af');
@@ -176,6 +207,31 @@
       }
     }
 
+    const doorMenu = document.getElementById('doorMenu');
+    function setLocation(nextLoc) {
+      loc = nextLoc;
+      doorMenu.style.display = 'none';
+      const label = document.getElementById('locLabel');
+      const msg = document.getElementById('msg');
+      if (loc === 'house') {
+        p.x = 0; p.y = 1.5;
+        label.textContent = '🏠 Киев: Внутри дома';
+        msg.textContent = 'Ты в доме. Подойди к выходу и жми ДЕЙСТВИЕ';
+      } else if (loc === 'garage') {
+        p.x = 0; p.y = 1.5;
+        label.textContent = '🚗 Киев: Гараж';
+        msg.textContent = 'Ты в гараже. Подойди к выходу и жми ДЕЙСТВИЕ';
+      } else {
+        p.x = mainHouse.doorX; p.y = mainHouse.doorY + 0.8;
+        label.textContent = '🇺🇦 Киев: Район';
+        msg.textContent = 'Снова на улице';
+      }
+    }
+
+    document.getElementById('enterHouse').onclick = () => setLocation('house');
+    document.getElementById('enterGarage').onclick = () => setLocation('garage');
+    document.getElementById('closeDoorMenu').onclick = () => { doorMenu.style.display = 'none'; };
+
     const jZone = document.getElementById('joyZone');
     const jStick = document.getElementById('joyStick');
 
@@ -200,19 +256,33 @@
     jZone.ontouchend = () => { joy.active = false; joy.dx = 0; joy.dy = 0; jStick.style.transform = 'translate(0px, 0px)'; };
 
     document.getElementById('punch').onclick = () => {
-      if (p.inCar) return;
+      if (p.inCar || loc !== 'street') return;
       p.punchTime = Date.now() + 220;
       document.getElementById('msg').textContent = '👊 Хук справа!';
     };
 
     document.getElementById('act').onclick = () => {
       const msg = document.getElementById('msg');
+
+      if (loc === 'house' || loc === 'garage') {
+        if (Math.hypot(p.x - 0, p.y - 3.2) < 1.8) {
+          setLocation('street');
+        } else {
+          msg.textContent = 'Подойди к выходу внизу комнаты';
+        }
+        return;
+      }
+
+      const dDoor = Math.hypot(p.x - mainHouse.doorX, p.y - mainHouse.doorY);
       const dCar = Math.hypot(p.x - car.x, p.y - car.y);
       const nearKiosk = kiosks.some(k => Math.hypot(p.x - (k.x + 0.7), p.y - (k.y + 0.7)) < 1.8);
 
       if (p.inCar) {
         p.inCar = false; p.x = car.x - 0.8; p.y = car.y;
         msg.textContent = 'Ты вышел из машины во дворе';
+      } else if (dDoor < 1.6) {
+        doorMenu.style.display = 'flex';
+        msg.textContent = 'Выбери: зайти в дом или в гараж';
       } else if (dCar < 1.3) {
         p.inCar = true;
         msg.textContent = '🚗 Ты за рулём! Крути стик, чтобы ехать';
@@ -227,7 +297,7 @@
           msg.textContent = 'Не хватает гривен на шаурму (нужно 80 ₴)!';
         }
       } else {
-        msg.textContent = 'Подойди ближе к ларьку 🌯 или к машине 🚗';
+        msg.textContent = 'Подойди к двери дома, ларьку 🌯 или к машине 🚗';
       }
     };
 
@@ -236,14 +306,17 @@
       const dx = (joy.dx * 0.5 + joy.dy * 0.5) * sp * 1.4;
       const dy = (joy.dy * 0.5 - joy.dx * 0.5) * sp * 1.4;
 
+      const minB = loc === 'street' ? WORLD_MIN + 1 : -3.4;
+      const maxB = loc === 'street' ? WORLD_MAX - 1 : 3.4;
+
       if (Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002) {
-        if (p.inCar) {
-          car.x = Math.max(WORLD_MIN + 1, Math.min(WORLD_MAX - 1, car.x + dx));
-          car.y = Math.max(WORLD_MIN + 1, Math.min(WORLD_MAX - 1, car.y + dy));
+        if (p.inCar && loc === 'street') {
+          car.x = Math.max(minB, Math.min(maxB, car.x + dx));
+          car.y = Math.max(minB, Math.min(maxB, car.y + dy));
           p.x = car.x; p.y = car.y;
         } else {
-          p.x = Math.max(WORLD_MIN + 1, Math.min(WORLD_MAX - 1, p.x + dx));
-          p.y = Math.max(WORLD_MIN + 1, Math.min(WORLD_MAX - 1, p.y + dy));
+          p.x = Math.max(minB, Math.min(maxB, p.x + dx));
+          p.y = Math.max(minB, Math.min(maxB, p.y + dy));
         }
       }
 
@@ -251,21 +324,36 @@
       cam.y += (p.y - cam.y) * 0.18;
 
       ctx.clearRect(0, 0, cv.width, cv.height);
-      drawGroundGrid();
 
-      for (const b of buildings) {
-        drawBlock(b.x, b.y, b.w, b.d, b.h, b.top, b.left, b.right);
+      if (loc === 'street') {
+        drawGroundGrid();
+
+        for (const b of buildings) {
+          drawBlock(b.x, b.y, b.w, b.d, b.h, b.top, b.left, b.right);
+        }
+
+        drawBlock(mainHouse.x, mainHouse.y, mainHouse.w, mainHouse.d, mainHouse.h, '#e2e8f0', '#cbd5e1', '#94a3b8');
+        const dPos = iso(mainHouse.doorX, mainHouse.doorY);
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🏠/🚗 ДВЕРЬ', dPos.sx, dPos.sy - 6);
+
+        for (const k of kiosks) {
+          drawBlock(k.x, k.y, 1.4, 1.4, 34, '#f59e0b', '#d97706', '#b45309');
+        }
+
+        drawBlock(car.x - 0.5, car.y - 0.35, 1.0, 0.7, 16, '#3b82f6', '#2563eb', '#1d4ed8');
+        drawBlock(car.x - 0.25, car.y - 0.3, 0.5, 0.6, 24, '#93c5fd', '#60a5fa', '#3b82f6');
+      } else if (loc === 'house') {
+        drawInterior('#334155', '#94a3b8');
+      } else if (loc === 'garage') {
+        drawInterior('#27272a', '#71717a');
       }
-
-      for (const k of kiosks) {
-        drawBlock(k.x, k.y, 1.4, 1.4, 34, '#f59e0b', '#d97706', '#b45309');
-      }
-
-      drawBlock(car.x - 0.5, car.y - 0.35, 1.0, 0.7, 16, '#3b82f6', '#2563eb', '#1d4ed8');
-      drawBlock(car.x - 0.25, car.y - 0.3, 0.5, 0.6, 24, '#93c5fd', '#60a5fa', '#3b82f6');
 
       for (const id in others) {
         const o = others[id];
+        if (o.loc !== loc) continue;
         const moving = Math.hypot(o.tx - o.x, o.ty - o.y) > 0.02;
         o.x += (o.tx - o.x) * 0.25;
         o.y += (o.ty - o.y) * 0.25;
@@ -274,7 +362,7 @@
         }
       }
 
-      if (!p.inCar) {
+      if (!p.inCar || loc !== 'street') {
         const isMoving = Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002;
         const punching = Date.now() < p.punchTime;
         drawPerson(p.x, p.y, isMoving, punching, '#0f172a', '');
