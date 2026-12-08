@@ -330,6 +330,82 @@
       }
     }
 
+    function isBlocked(nx, ny, pad) {
+      if (loc !== 'street') return false;
+      const obstacles = [
+        { x: mainHouse.x, y: mainHouse.y, w: mainHouse.w, d: mainHouse.d },
+        { x: gasStation.x, y: gasStation.y, w: gasStation.w, d: gasStation.d },
+        ...buildings,
+        ...kiosks
+      ];
+      for (const o of obstacles) {
+        if (
+          nx + pad > o.x &&
+          nx - pad < o.x + o.w &&
+          ny + pad > o.y &&
+          ny - pad < o.y + o.d
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function findFreeSpotAround(baseX, baseY, pad, minB, maxB) {
+      const clampedX = Math.max(minB, Math.min(maxB, baseX));
+      const clampedY = Math.max(minB, Math.min(maxB, baseY));
+      if (!isBlocked(clampedX, clampedY, pad)) {
+        return { x: clampedX, y: clampedY };
+      }
+
+      const radii = [0.8, 1.4, 2.1, 2.9, 3.8];
+      for (const r of radii) {
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2;
+          const tx = Math.max(minB, Math.min(maxB, clampedX + Math.cos(ang) * r));
+          const ty = Math.max(minB, Math.min(maxB, clampedY + Math.sin(ang) * r));
+          if (!isBlocked(tx, ty, pad)) {
+            return { x: tx, y: ty };
+          }
+        }
+      }
+      return { x: 0.4, y: 1.6 };
+    }
+
+    function unstickEntities() {
+      if (loc !== 'street') return;
+      const minB = WORLD_MIN + 1;
+      const maxB = WORLD_MAX - 1;
+
+      if (!carInGarage && isBlocked(car.x, car.y, 0.55)) {
+        const spot = findFreeSpotAround(car.x, car.y, 0.55, minB, maxB);
+        car.x = spot.x;
+        car.y = spot.y;
+        carCurrentSpeed = 0;
+        if (p.inCar) {
+          p.x = car.x;
+          p.y = car.y;
+        }
+      }
+
+      if (!bikeInGarage && isBlocked(bike.x, bike.y, 0.3)) {
+        const spot = findFreeSpotAround(bike.x, bike.y, 0.3, minB, maxB);
+        bike.x = spot.x;
+        bike.y = spot.y;
+        bikeCurrentSpeed = 0;
+        if (onBike) {
+          p.x = bike.x;
+          p.y = bike.y;
+        }
+      }
+
+      if (!p.inCar && !onBike && isBlocked(p.x, p.y, 0.25)) {
+        const spot = findFreeSpotAround(p.x, p.y, 0.25, minB, maxB);
+        p.x = spot.x;
+        p.y = spot.y;
+      }
+    }
+
     function normalizeVehicleStates() {
       if (loc === 'street') {
         carInGarage = false;
@@ -341,6 +417,7 @@
         p.inCar = false;
         onBike = false;
       }
+      unstickEntities();
       syncActionButtonMode();
     }
 
@@ -874,27 +951,6 @@
       drawRoads();
     }
 
-    function isBlocked(nx, ny, pad) {
-      if (loc !== 'street') return false;
-      const obstacles = [
-        { x: mainHouse.x, y: mainHouse.y, w: mainHouse.w, d: mainHouse.d },
-        { x: gasStation.x, y: gasStation.y, w: gasStation.w, d: gasStation.d },
-        ...buildings,
-        ...kiosks
-      ];
-      for (const o of obstacles) {
-        if (
-          nx + pad > o.x &&
-          nx - pad < o.x + o.w &&
-          ny + pad > o.y &&
-          ny - pad < o.y + o.d
-        ) {
-          return true;
-        }
-      }
-      return false;
-    }
-
     function moveEntity(ent, stepX, stepY, minB, maxB, pad) {
       const tx = Math.max(minB, Math.min(maxB, ent.x + stepX));
       if (!isBlocked(tx, ent.y, pad)) {
@@ -1216,8 +1272,9 @@
         if (shouldDriveOut) {
           carInGarage = false;
           onBike = false;
-          car.x = mainHouse.doorX;
-          car.y = mainHouse.doorY + 1.3;
+          const spot = findFreeSpotAround(mainHouse.doorX, mainHouse.doorY + 1.4, 0.55, WORLD_MIN + 1, WORLD_MAX - 1);
+          car.x = spot.x;
+          car.y = spot.y;
           p.x = car.x;
           p.y = car.y;
           p.inCar = true;
@@ -1226,8 +1283,9 @@
           bikeInGarage = false;
           p.inCar = false;
           carInGarage = false;
-          bike.x = mainHouse.doorX - 1.0;
-          bike.y = mainHouse.doorY + 1.0;
+          const spot = findFreeSpotAround(mainHouse.doorX - 1.0, mainHouse.doorY + 1.2, 0.3, WORLD_MIN + 1, WORLD_MAX - 1);
+          bike.x = spot.x;
+          bike.y = spot.y;
           p.x = bike.x;
           p.y = bike.y;
           onBike = true;
@@ -1236,8 +1294,9 @@
           p.inCar = false;
           onBike = false;
           carInGarage = false;
-          p.x = mainHouse.doorX;
-          p.y = mainHouse.doorY + 0.9;
+          const spot = findFreeSpotAround(mainHouse.doorX, mainHouse.doorY + 1.1, 0.25, WORLD_MIN + 1, WORLD_MAX - 1);
+          p.x = spot.x;
+          p.y = spot.y;
           setMsg('Вышел на улицу');
         }
         label.textContent = '🇺🇦 Киев: Район';
@@ -1426,14 +1485,12 @@
       } else if (mode === 'bike' && dDoor < 2.1) {
         openDoorMenuForBike();
       } else if (mode === 'car') {
-        const exitX = car.x - 0.9;
-        const exitY = car.y;
         p.inCar = false;
         carCurrentSpeed = 0;
         brakeHeld = false;
-        if (!isBlocked(exitX, exitY, 0.25)) {
-          p.x = exitX; p.y = exitY;
-        }
+        const spot = findFreeSpotAround(car.x - 0.9, car.y, 0.25, WORLD_MIN + 1, WORLD_MAX - 1);
+        p.x = spot.x;
+        p.y = spot.y;
         setMsg('Вышел из машины во дворе');
         syncHud();
         saveGameProgress();
@@ -1441,11 +1498,18 @@
         onBike = false;
         bikeCurrentSpeed = 0;
         brakeHeld = false;
-        p.x = bike.x - 0.7; p.y = bike.y;
+        const spot = findFreeSpotAround(bike.x - 0.7, bike.y, 0.25, WORLD_MIN + 1, WORLD_MAX - 1);
+        p.x = spot.x;
+        p.y = spot.y;
         setMsg('Слез с велосипеда');
         syncActionButtonMode();
         saveGameProgress();
-      } else if (!carInGarage && dCar < 2.2) {
+      } else if (!carInGarage && dCar < 2.4) {
+        if (isBlocked(car.x, car.y, 0.55)) {
+          const spot = findFreeSpotAround(car.x, car.y, 0.55, WORLD_MIN + 1, WORLD_MAX - 1);
+          car.x = spot.x;
+          car.y = spot.y;
+        }
         p.inCar = true;
         onBike = false;
         carCurrentSpeed = 0;
