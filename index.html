@@ -53,8 +53,15 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
+    window.addEventListener('error', (e) => {
+      const m = document.getElementById('msg');
+      if (m) m.textContent = 'Ошибка: ' + (e.message || 'скрипта');
+    });
+
     document.addEventListener('click', () => {
-      document.documentElement.requestFullscreen().catch(() => {});
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
     }, { once: true });
 
     const cv = document.getElementById('game');
@@ -77,13 +84,13 @@
     let carInGarage = false;
     const p = { x: 0, y: 0, inCar: false, punchTime: 0 };
     const cam = { x: p.x, y: p.y };
-    const car = { x: 1.5, y: 2.5 };
+    const car = { x: 1.5, y: 2.5, angle: 0 };
 
     const mainHouse = { x: 2.5, y: -2.5, w: 3.2, d: 2.6, h: 46, doorX: 3.5, doorY: 0.4 };
     const kiosks = [
-      { x: -2.5, y: -1.5 },
-      { x: 10.0, y: -6.0 },
-      { x: -12.0, y: 9.0 }
+      { x: -2.5, y: -1.5, w: 1.4, d: 1.4 },
+      { x: 10.0, y: -6.0, w: 1.4, d: 1.4 },
+      { x: -12.0, y: 9.0, w: 1.4, d: 1.4 }
     ];
     const buildings = [
       { x: -5.5, y: -5.5, w: 3.5, d: 2.5, h: 95, top: '#94a3b8', left: '#64748b', right: '#475569' },
@@ -92,31 +99,44 @@
       { x: 12.0, y: 11.0, w: 5.0, d: 3.0, h: 100, top: '#94a3b8', left: '#64748b', right: '#475569' }
     ];
 
-    const sb = supabase.createClient(
-      'https://gvpybkrczshklyarfefm.supabase.co',
-      'sb_publishable_RW7VEB0gmSeLSKArTf0qhA_NxGEXvRV'
-    );
+    const roads = [
+      { x: WORLD_MIN, y: 4.5, w: WORLD_MAX - WORLD_MIN, d: 3.2, axis: 'x' },
+      { x: -7.5, y: WORLD_MIN, w: 3.2, d: WORLD_MAX - WORLD_MIN, axis: 'y' }
+    ];
+
     const myId = 'u_' + Math.random().toString(36).slice(2, 8);
     const others = {};
+    let room = null;
 
-    const room = sb.channel('kyiv-yard');
-    room.on('broadcast', { event: 'pos' }, ({ payload }) => {
-      if (payload.id === myId) return;
-      if (!others[payload.id]) {
-        others[payload.id] = { x: payload.x, y: payload.y, tx: payload.x, ty: payload.y, inCar: payload.inCar, loc: payload.loc || 'street', t: Date.now() };
-      } else {
-        others[payload.id].tx = payload.x;
-        others[payload.id].ty = payload.y;
-        others[payload.id].inCar = payload.inCar;
-        others[payload.id].loc = payload.loc || 'street';
-        others[payload.id].t = Date.now();
+    try {
+      if (window.supabase && typeof window.supabase.createClient === 'function') {
+        const sb = window.supabase.createClient(
+          'https://gvpybkrczshklyarfefm.supabase.co',
+          'sb_publishable_RW7VEB0gmSeLSKArTf0qhA_NxGEXvRV'
+        );
+        room = sb.channel('kyiv-yard');
+        room.on('broadcast', { event: 'pos' }, ({ payload }) => {
+          if (!payload || payload.id === myId) return;
+          if (!others[payload.id]) {
+            others[payload.id] = { x: payload.x, y: payload.y, tx: payload.x, ty: payload.y, inCar: payload.inCar, loc: payload.loc || 'street', t: Date.now() };
+          } else {
+            others[payload.id].tx = payload.x;
+            others[payload.id].ty = payload.y;
+            others[payload.id].inCar = payload.inCar;
+            others[payload.id].loc = payload.loc || 'street';
+            others[payload.id].t = Date.now();
+          }
+        }).subscribe();
+
+        setInterval(() => {
+          if (!room) return;
+          room.send({ type: 'broadcast', event: 'pos', payload: { id: myId, x: p.x, y: p.y, inCar: p.inCar, loc } });
+          for (const id in others) if (Date.now() - others[id].t > 5000) delete others[id];
+        }, 100);
       }
-    }).subscribe();
-
-    setInterval(() => {
-      room.send({ type: 'broadcast', event: 'pos', payload: { id: myId, x: p.x, y: p.y, inCar: p.inCar, loc } });
-      for (const id in others) if (Date.now() - others[id].t > 5000) delete others[id];
-    }, 100);
+    } catch (err) {
+      document.getElementById('msg').textContent = 'Офлайн-режим: сеть недоступна';
+    }
 
     const joy = { active: false, dx: 0, dy: 0 };
 
@@ -127,6 +147,52 @@
         sx: cv.width / 2 + (rx - ry) * 38,
         sy: cv.height / 2 + (rx + ry) * 19
       };
+    }
+
+    function rotatePt(px, py, cx, cy, ang) {
+      const dx = px - cx;
+      const dy = py - cy;
+      const c = Math.cos(ang);
+      const s = Math.sin(ang);
+      return {
+        x: cx + dx * c - dy * s,
+        y: cy + dx * s + dy * c
+      };
+    }
+
+    function drawRotatedBox(cx, cy, w, d, h, ang, topC, leftC, rightC) {
+      const hw = w / 2, hd = d / 2;
+      const raw = [
+        rotatePt(cx - hw, cy - hd, cx, cy, ang),
+        rotatePt(cx + hw, cy - hd, cx, cy, ang),
+        rotatePt(cx + hw, cy + hd, cx, cy, ang),
+        rotatePt(cx - hw, cy + hd, cx, cy, ang)
+      ];
+      const pts = raw.map(pt => iso(pt.x, pt.y));
+
+      ctx.fillStyle = leftC;
+      ctx.beginPath();
+      ctx.moveTo(pts[3].sx, pts[3].sy);
+      ctx.lineTo(pts[2].sx, pts[2].sy);
+      ctx.lineTo(pts[2].sx, pts[2].sy - h);
+      ctx.lineTo(pts[3].sx, pts[3].sy - h);
+      ctx.closePath(); ctx.fill();
+
+      ctx.fillStyle = rightC;
+      ctx.beginPath();
+      ctx.moveTo(pts[2].sx, pts[2].sy);
+      ctx.lineTo(pts[1].sx, pts[1].sy);
+      ctx.lineTo(pts[1].sx, pts[1].sy - h);
+      ctx.lineTo(pts[2].sx, pts[2].sy - h);
+      ctx.closePath(); ctx.fill();
+
+      ctx.fillStyle = topC;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].sx, pts[0].sy - h);
+      ctx.lineTo(pts[1].sx, pts[1].sy - h);
+      ctx.lineTo(pts[2].sx, pts[2].sy - h);
+      ctx.lineTo(pts[3].sx, pts[3].sy - h);
+      ctx.closePath(); ctx.fill();
     }
 
     function drawBlock(x, y, w, d, h, topC, leftC, rightC) {
@@ -144,9 +210,47 @@
       ctx.lineTo(p3.sx, p3.sy - h); ctx.lineTo(p4.sx, p4.sy - h); ctx.fill();
     }
 
-    function drawCarAt(x, y) {
-      drawBlock(x - 0.5, y - 0.35, 1.0, 0.7, 16, '#3b82f6', '#2563eb', '#1d4ed8');
-      drawBlock(x - 0.25, y - 0.3, 0.5, 0.6, 24, '#93c5fd', '#60a5fa', '#3b82f6');
+    function drawCarAt(x, y, ang = 0) {
+      drawRotatedBox(x, y, 1.05, 0.72, 15, ang, '#3b82f6', '#2563eb', '#1d4ed8');
+      const cabOffset = rotatePt(x + 0.05, y, x, y, ang);
+      drawRotatedBox(cabOffset.x, cabOffset.y, 0.52, 0.62, 23, ang, '#93c5fd', '#60a5fa', '#3b82f6');
+    }
+
+    function drawRoads() {
+      for (const r of roads) {
+        const p1 = iso(r.x, r.y);
+        const p2 = iso(r.x + r.w, r.y);
+        const p3 = iso(r.x + r.w, r.y + r.d);
+        const p4 = iso(r.x, r.y + r.d);
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(p1.sx, p1.sy + 1);
+        ctx.lineTo(p2.sx, p2.sy + 1);
+        ctx.lineTo(p3.sx, p3.sy + 1);
+        ctx.lineTo(p4.sx, p4.sy + 1);
+        ctx.closePath(); ctx.fill();
+
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        if (r.axis === 'x') {
+          const midY = r.y + r.d / 2;
+          const a = iso(r.x, midY);
+          const b = iso(r.x + r.w, midY);
+          ctx.moveTo(a.sx, a.sy + 1);
+          ctx.lineTo(b.sx, b.sy + 1);
+        } else {
+          const midX = r.x + r.w / 2;
+          const a = iso(midX, r.y);
+          const b = iso(midX, r.y + r.d);
+          ctx.moveTo(a.sx, a.sy + 1);
+          ctx.lineTo(b.sx, b.sy + 1);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
 
     function drawGroundGrid() {
@@ -163,6 +267,39 @@
         const b1 = iso(WORLD_MIN, i);
         const b2 = iso(WORLD_MAX, i);
         ctx.beginPath(); ctx.moveTo(b1.sx, b1.sy); ctx.lineTo(b2.sx, b2.sy); ctx.stroke();
+      }
+
+      drawRoads();
+    }
+
+    function isBlocked(nx, ny, pad) {
+      if (loc !== 'street') return false;
+      const obstacles = [
+        { x: mainHouse.x, y: mainHouse.y, w: mainHouse.w, d: mainHouse.d },
+        ...buildings,
+        ...kiosks
+      ];
+      for (const o of obstacles) {
+        if (
+          nx + pad > o.x &&
+          nx - pad < o.x + o.w &&
+          ny + pad > o.y &&
+          ny - pad < o.y + o.d
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function moveEntity(ent, stepX, stepY, minB, maxB, pad) {
+      const tx = Math.max(minB, Math.min(maxB, ent.x + stepX));
+      if (!isBlocked(tx, ent.y, pad)) {
+        ent.x = tx;
+      }
+      const ty = Math.max(minB, Math.min(maxB, ent.y + stepY));
+      if (!isBlocked(ent.x, ty, pad)) {
+        ent.y = ty;
       }
     }
 
@@ -183,7 +320,7 @@
       } else if (loc === 'garage') {
         drawBlock(1.5, -2.2, 1.4, 1.8, 12, '#64748b', '#475569', '#334155');
         if (carInGarage) {
-          drawCarAt(p.x, p.y);
+          drawCarAt(p.x, p.y, 0);
         }
       }
     }
@@ -262,14 +399,14 @@
         if (prevLoc === 'garage' && carInGarage) {
           carInGarage = false;
           car.x = mainHouse.doorX;
-          car.y = mainHouse.doorY + 1.1;
+          car.y = mainHouse.doorY + 1.3;
           p.x = car.x;
           p.y = car.y;
           p.inCar = true;
           msg.textContent = '🚗 Выехал из гаража на улицу!';
         } else {
           p.x = mainHouse.doorX;
-          p.y = mainHouse.doorY + 0.8;
+          p.y = mainHouse.doorY + 0.9;
           msg.textContent = 'Снова на улице';
         }
         label.textContent = '🇺🇦 Киев: Район';
@@ -323,18 +460,23 @@
 
       const dDoor = Math.hypot(p.x - mainHouse.doorX, p.y - mainHouse.doorY);
       const dCar = Math.hypot(p.x - car.x, p.y - car.y);
-      const nearKiosk = kiosks.some(k => Math.hypot(p.x - (k.x + 0.7), p.y - (k.y + 0.7)) < 1.8);
+      const nearKiosk = kiosks.some(k => Math.hypot(p.x - (k.x + k.w / 2), p.y - (k.y + k.d / 2)) < 1.8);
 
-      if (p.inCar && dDoor < 2.2) {
+      if (p.inCar && dDoor < 2.3) {
         openDoorMenuForCar();
       } else if (p.inCar) {
-        p.inCar = false; p.x = car.x - 0.8; p.y = car.y;
+        const exitX = car.x - 0.9;
+        const exitY = car.y;
+        p.inCar = false;
+        if (!isBlocked(exitX, exitY, 0.25)) {
+          p.x = exitX; p.y = exitY;
+        }
         msg.textContent = 'Ты вышел из машины во дворе';
       } else if (dDoor < 1.6) {
         openDoorMenuForFoot();
-      } else if (!carInGarage && dCar < 1.3) {
+      } else if (!carInGarage && dCar < 1.4) {
         p.inCar = true;
-        msg.textContent = '🚗 Ты за рулём! Крути стик, чтобы ехать';
+        msg.textContent = '🚗 Ты за рулём! Крути стик, чтобы ехать и поворачивать';
       } else if (nearKiosk) {
         if (money >= 80) {
           money -= 80; food = Math.min(100, food + 30); energy = Math.min(100, energy + 15);
@@ -351,21 +493,29 @@
     };
 
     function loop() {
-      const sp = p.inCar ? 0.09 : 0.05;
-      const dx = (joy.dx * 0.5 + joy.dy * 0.5) * sp * 1.4;
-      const dy = (joy.dy * 0.5 - joy.dx * 0.5) * sp * 1.4;
+      const sp = p.inCar ? 0.095 : 0.05;
+      const worldDx = (joy.dx * 0.5 + joy.dy * 0.5) * sp * 1.4;
+      const worldDy = (joy.dy * 0.5 - joy.dx * 0.5) * sp * 1.4;
+      const mag = Math.hypot(worldDx, worldDy);
 
       const minB = loc === 'street' ? WORLD_MIN + 1 : -3.4;
       const maxB = loc === 'street' ? WORLD_MAX - 1 : 3.4;
 
-      if (Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002) {
+      if (mag > 0.002) {
         if (p.inCar && loc === 'street') {
-          car.x = Math.max(minB, Math.min(maxB, car.x + dx));
-          car.y = Math.max(minB, Math.min(maxB, car.y + dy));
+          const targetAngle = Math.atan2(worldDy, worldDx);
+          let diff = targetAngle - car.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          car.angle += diff * 0.16;
+
+          const turnFactor = Math.max(0.45, 1 - Math.abs(diff) / Math.PI);
+          const moveX = Math.cos(car.angle) * mag * turnFactor;
+          const moveY = Math.sin(car.angle) * mag * turnFactor;
+          moveEntity(car, moveX, moveY, minB, maxB, 0.55);
           p.x = car.x; p.y = car.y;
         } else {
-          p.x = Math.max(minB, Math.min(maxB, p.x + dx));
-          p.y = Math.max(minB, Math.min(maxB, p.y + dy));
+          moveEntity(p, worldDx, worldDy, minB, maxB, 0.25);
         }
       }
 
@@ -389,11 +539,11 @@
         ctx.fillText('🏠/🚗 ДВЕРЬ', dPos.sx, dPos.sy - 6);
 
         for (const k of kiosks) {
-          drawBlock(k.x, k.y, 1.4, 1.4, 34, '#f59e0b', '#d97706', '#b45309');
+          drawBlock(k.x, k.y, k.w, k.d, 34, '#f59e0b', '#d97706', '#b45309');
         }
 
         if (!carInGarage) {
-          drawCarAt(car.x, car.y);
+          drawCarAt(car.x, car.y, car.angle);
         }
       } else if (loc === 'house') {
         drawInterior('#334155', '#94a3b8');
@@ -414,7 +564,7 @@
 
       if (!(p.inCar && loc === 'garage' && carInGarage)) {
         if (!p.inCar || loc !== 'street') {
-          const isMoving = Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002;
+          const isMoving = mag > 0.002;
           const punching = Date.now() < p.punchTime;
           drawPerson(p.x, p.y, isMoving, punching, '#0f172a', '');
         }
