@@ -84,7 +84,7 @@
       bottom: calc(24px + var(--safe-bottom));
       right: calc(24px + var(--safe-right));
       display: flex;
-      gap: 14px;
+      gap: 10px;
       align-items: center;
       z-index: 30;
     }
@@ -157,10 +157,13 @@
   </div>
 
   <div id="actionPad">
-    <button id="punch" style="width:66px;height:66px;border-radius:50%;border:2px solid #fca5a5;background:rgba(239,68,68,0.85);color:#fff;font-weight:900;font-size:11px;box-shadow:0 4px 12px rgba(0,0,0,0.5);">
+    <button id="runBtn" style="width:62px;height:62px;border-radius:50%;border:2px solid #86efac;background:rgba(22,163,74,0.88);color:#fff;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
+      🏃<br>БЕГ
+    </button>
+    <button id="punch" style="width:62px;height:62px;border-radius:50%;border:2px solid #fca5a5;background:rgba(239,68,68,0.85);color:#fff;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
       👊<br>УДАР
     </button>
-    <button id="act" style="width:74px;height:74px;border-radius:50%;border:2px solid #fef08a;background:rgba(245,158,11,0.9);color:#111;font-weight:900;font-size:11px;box-shadow:0 4px 12px rgba(0,0,0,0.5);">
+    <button id="act" style="width:72px;height:72px;border-radius:50%;border:2px solid #fef08a;background:rgba(245,158,11,0.9);color:#111;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
       ✋<br>ДЕЙСТВИЕ
     </button>
   </div>
@@ -223,8 +226,15 @@
     }
     resize();
 
-    const WORLD_MIN = -25;
-    const WORLD_MAX = 25;
+    const WORLD_MIN = -125;
+    const WORLD_MAX = 125;
+
+    const WALK_SPEED = 0.028;
+    const RUN_SPEED = 0.056;
+    const BIKE_SPEED = 0.085;
+    const CAR_STREET_SPEED = 0.19;
+    const CAR_GARAGE_SPEED = 0.09;
+    const RUN_ENERGY_COST_PER_SEC = 7.5;
 
     const TANK_MAX_LITERS = 50;
     const CANISTER_MAX_LITERS = 20;
@@ -241,6 +251,11 @@
     let onBike = false;
     let bikeInGarage = true;
     let hasLicense = false;
+    let runHeld = false;
+    let brakeHeld = false;
+    let carCurrentSpeed = 0;
+    let bikeCurrentSpeed = 0;
+    let lastEnergyHudSync = 0;
 
     const p = { x: 0, y: 0, inCar: false, punchTime: 0, carriedCanister: null };
     const cam = { x: p.x, y: p.y };
@@ -290,10 +305,29 @@
       { x: -7.5, y: WORLD_MIN, w: 3.2, d: WORLD_MAX - WORLD_MIN, axis: 'y' }
     ];
 
+    const punchBtn = document.getElementById('punch');
+
     function getVehicleMode() {
       if (p.inCar) return 'car';
       if (onBike) return 'bike';
       return 'foot';
+    }
+
+    function isOnTransport() {
+      return getVehicleMode() !== 'foot';
+    }
+
+    function syncActionButtonMode() {
+      if (isOnTransport()) {
+        punchBtn.innerHTML = '🛑<br>ТОРМОЗ';
+        punchBtn.style.borderColor = '#fdba74';
+        punchBtn.style.background = brakeHeld ? 'rgba(194,65,12,0.98)' : 'rgba(234,88,12,0.9)';
+      } else {
+        brakeHeld = false;
+        punchBtn.innerHTML = '👊<br>УДАР';
+        punchBtn.style.borderColor = '#fca5a5';
+        punchBtn.style.background = 'rgba(239,68,68,0.85)';
+      }
     }
 
     function normalizeVehicleStates() {
@@ -307,6 +341,7 @@
         p.inCar = false;
         onBike = false;
       }
+      syncActionButtonMode();
     }
 
     function clampLiters(val, maxVal) {
@@ -456,8 +491,8 @@
       if (typeof data.rimStyleIdx === 'number') rimStyleIdx = data.rimStyleIdx;
 
       if (data.player) {
-        if (typeof data.player.x === 'number') p.x = data.player.x;
-        if (typeof data.player.y === 'number') p.y = data.player.y;
+        if (typeof data.player.x === 'number') p.x = Math.max(WORLD_MIN + 1, Math.min(WORLD_MAX - 1, data.player.x));
+        if (typeof data.player.y === 'number') p.y = Math.max(WORLD_MIN + 1, Math.min(WORLD_MAX - 1, data.player.y));
         if (typeof data.player.inCar === 'boolean') p.inCar = data.player.inCar;
         p.carriedCanister = typeof data.player.carriedCanister === 'number'
           ? clampLiters(data.player.carriedCanister, CANISTER_MAX_LITERS)
@@ -465,14 +500,14 @@
       }
 
       if (data.bike) {
-        if (typeof data.bike.x === 'number') bike.x = data.bike.x;
-        if (typeof data.bike.y === 'number') bike.y = data.bike.y;
+        if (typeof data.bike.x === 'number') bike.x = Math.max(WORLD_MIN + 1, Math.min(WORLD_MAX - 1, data.bike.x));
+        if (typeof data.bike.y === 'number') bike.y = Math.max(WORLD_MIN + 1, Math.min(WORLD_MAX - 1, data.bike.y));
         if (typeof data.bike.angle === 'number') bike.angle = data.bike.angle;
       }
 
       if (data.car) {
-        if (typeof data.car.x === 'number') car.x = data.car.x;
-        if (typeof data.car.y === 'number') car.y = data.car.y;
+        if (typeof data.car.x === 'number') car.x = Math.max(WORLD_MIN + 1, Math.min(WORLD_MAX - 1, data.car.x));
+        if (typeof data.car.y === 'number') car.y = Math.max(WORLD_MIN + 1, Math.min(WORLD_MAX - 1, data.car.y));
         if (typeof data.car.angle === 'number') car.angle = data.car.angle;
         if (typeof data.car.engineOn === 'boolean') car.engineOn = data.car.engineOn;
         if (typeof data.car.lightsOn === 'boolean') car.lightsOn = data.car.lightsOn;
@@ -496,6 +531,8 @@
         if (typeof data.garageStock.extinguishers === 'number') garageStock.extinguishers = data.garageStock.extinguishers;
       }
 
+      carCurrentSpeed = 0;
+      bikeCurrentSpeed = 0;
       normalizeVehicleStates();
       cam.x = p.x;
       cam.y = p.y;
@@ -604,6 +641,7 @@
       controls.style.display = p.inCar ? 'flex' : 'none';
       document.getElementById('btnEngine').textContent = car.engineOn ? '🔑 Мотор: ON' : '🔑 Мотор: OFF';
       document.getElementById('btnLights').textContent = car.lightsOn ? '💡 Свет: ON' : '💡 Свет: OFF';
+      syncActionButtonMode();
     }
 
     function playHornSound() {
@@ -1117,6 +1155,7 @@
         addBtn('🚲 Сесть на велик в гараже', () => {
           p.inCar = false;
           onBike = true;
+          bikeCurrentSpeed = 0;
           p.x = bike.x;
           p.y = bike.y;
           closeAllMenus();
@@ -1135,6 +1174,9 @@
       const prevLoc = loc;
       const withCar = Boolean(options.withCar);
       loc = nextLoc;
+      carCurrentSpeed = 0;
+      bikeCurrentSpeed = 0;
+      brakeHeld = false;
       closeAllMenus();
       const label = document.getElementById('locLabel');
 
@@ -1221,6 +1263,7 @@
         return setMsg('Бак пуст (0.0л)! Заправься на АЗС или залей из 20л канистры');
       }
       car.engineOn = !car.engineOn;
+      if (!car.engineOn) carCurrentSpeed = 0;
       setMsg(car.engineOn ? '🔑 Мотор заведён!' : '🔑 Мотор заглушён');
       syncHud();
       saveGameProgress();
@@ -1239,6 +1282,21 @@
     };
 
     document.getElementById('btnCarInv').onclick = openCarInventory;
+
+    const runBtn = document.getElementById('runBtn');
+    const setRunState = (active) => {
+      runHeld = active;
+      runBtn.style.transform = active ? 'scale(0.94)' : 'scale(1)';
+      runBtn.style.background = active ? 'rgba(21,128,61,0.98)' : 'rgba(22,163,74,0.88)';
+    };
+    runBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      requestBestFullscreen();
+      setRunState(true);
+    });
+    runBtn.addEventListener('pointerup', () => setRunState(false));
+    runBtn.addEventListener('pointercancel', () => setRunState(false));
+    runBtn.addEventListener('pointerleave', () => setRunState(false));
 
     const jZone = document.getElementById('joyZone');
     const jStick = document.getElementById('joyStick');
@@ -1264,12 +1322,29 @@
     jZone.ontouchmove = (e) => { if (joy.active) handleJoy(e); };
     jZone.ontouchend = () => { joy.active = false; joy.dx = 0; joy.dy = 0; jStick.style.transform = 'translate(0px, 0px)'; };
 
-    document.getElementById('punch').onclick = () => {
+    function setBrakeState(active) {
+      brakeHeld = active && isOnTransport();
+      syncActionButtonMode();
+    }
+
+    punchBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       requestBestFullscreen();
-      if (getVehicleMode() !== 'foot' || loc !== 'street') return;
+      if (isOnTransport()) {
+        setBrakeState(true);
+        return;
+      }
+      if (loc !== 'street') return;
       p.punchTime = Date.now() + 220;
       setMsg('👊 Хук справа!');
+    });
+
+    const releasePunchOrBrake = () => {
+      if (brakeHeld) setBrakeState(false);
     };
+    punchBtn.addEventListener('pointerup', releasePunchOrBrake);
+    punchBtn.addEventListener('pointercancel', releasePunchOrBrake);
+    punchBtn.addEventListener('pointerleave', releasePunchOrBrake);
 
     document.getElementById('act').onclick = () => {
       requestBestFullscreen();
@@ -1289,6 +1364,8 @@
           }
           p.inCar = false;
           car.engineOn = false;
+          carCurrentSpeed = 0;
+          brakeHeld = false;
           carInGarage = true;
           p.x = Math.max(-3.2, Math.min(3.2, car.x - 0.9));
           p.y = car.y;
@@ -1303,9 +1380,12 @@
             return;
           }
           onBike = false;
+          bikeCurrentSpeed = 0;
+          brakeHeld = false;
           p.x = Math.max(-3.2, Math.min(3.2, bike.x - 0.7));
           p.y = bike.y;
           setMsg('Слез с велосипеда в гараже');
+          syncActionButtonMode();
           saveGameProgress();
           return;
         }
@@ -1316,6 +1396,7 @@
         } else if (carInGarage && Math.hypot(p.x - car.x, p.y - car.y) < 2.2) {
           p.inCar = true;
           onBike = false;
+          carCurrentSpeed = 0;
           p.x = car.x; p.y = car.y;
           setMsg('🚗 Сел в машину в гараже! Заведи мотор или выезжай');
           syncHud();
@@ -1323,8 +1404,10 @@
         } else if (bikeInGarage && Math.hypot(p.x - bike.x, p.y - bike.y) < 2.0) {
           onBike = true;
           p.inCar = false;
+          bikeCurrentSpeed = 0;
           p.x = bike.x; p.y = bike.y;
           setMsg('🚲 Сел на велик в гараже');
+          syncActionButtonMode();
           saveGameProgress();
         } else {
           setMsg('Подойди к полке 🛠, машине, велику или выходу');
@@ -1346,6 +1429,8 @@
         const exitX = car.x - 0.9;
         const exitY = car.y;
         p.inCar = false;
+        carCurrentSpeed = 0;
+        brakeHeld = false;
         if (!isBlocked(exitX, exitY, 0.25)) {
           p.x = exitX; p.y = exitY;
         }
@@ -1354,12 +1439,16 @@
         saveGameProgress();
       } else if (mode === 'bike') {
         onBike = false;
+        bikeCurrentSpeed = 0;
+        brakeHeld = false;
         p.x = bike.x - 0.7; p.y = bike.y;
         setMsg('Слез с велосипеда');
+        syncActionButtonMode();
         saveGameProgress();
       } else if (!carInGarage && dCar < 2.2) {
         p.inCar = true;
         onBike = false;
+        carCurrentSpeed = 0;
         p.x = car.x;
         p.y = car.y;
         setMsg(hasLicense ? '🚗 За рулём! Заведи мотор' : '🚗 За рулём (прав нет — риск при проверке полицией)');
@@ -1408,7 +1497,9 @@
       } else if (!bikeInGarage && dBike < 1.8) {
         onBike = true;
         p.inCar = false;
+        bikeCurrentSpeed = 0;
         setMsg('🚲 Сел на велик! Без бензина и прав');
+        syncActionButtonMode();
         saveGameProgress();
       } else if (nearKiosk) {
         if (money >= 80) {
@@ -1447,12 +1538,13 @@
       const maxB = loc === 'street' ? WORLD_MAX - 1 : 3.3;
 
       if (loc === 'street' && car.engineOn && !carInGarage) {
-        const isDriving = p.inCar && mag > 0.05;
+        const isDriving = p.inCar && mag > 0.05 && !brakeHeld;
         const burnRate = isDriving ? DRIVE_BURN_LITERS_PER_SEC : IDLE_BURN_LITERS_PER_SEC;
         car.fuel = Math.max(0, car.fuel - burnRate * dtSec);
         if (car.fuel <= 0.001) {
           car.fuel = 0;
           car.engineOn = false;
+          carCurrentSpeed = 0;
           setMsg('⛽ Бензин закончился (0.0л)! Мотор заглох');
         }
         syncHud();
@@ -1461,7 +1553,13 @@
       const mode = getVehicleMode();
       if (mode === 'car') {
         const canDrive = (loc === 'garage') || (car.engineOn && car.fuel > 0.001);
-        if (mag > 0.02 && canDrive) {
+        const maxCarSpeed = (loc === 'garage' ? CAR_GARAGE_SPEED : CAR_STREET_SPEED) * mag;
+
+        if (brakeHeld) {
+          carCurrentSpeed = Math.max(0, carCurrentSpeed - 0.022);
+          car.braking = true;
+          car.turnSignal = null;
+        } else if (mag > 0.02 && canDrive) {
           const targetAngle = Math.atan2(worldDy, worldDx);
           let diff = targetAngle - car.angle;
           while (diff > Math.PI) diff -= Math.PI * 2;
@@ -1474,29 +1572,60 @@
             } else {
               car.turnSignal = null;
             }
-            car.braking = false;
           }
 
-          const turnFactor = Math.max(0.45, 1 - Math.abs(diff) / Math.PI);
-          const step = (loc === 'garage' ? 0.065 : 0.095) * mag * turnFactor;
-          moveEntity(car, Math.cos(car.angle) * step, Math.sin(car.angle) * step, minB, maxB, 0.55);
+          const turnFactor = Math.max(0.55, 1 - Math.abs(diff) / Math.PI);
+          const desiredSpeed = maxCarSpeed * turnFactor;
+          carCurrentSpeed += (desiredSpeed - carCurrentSpeed) * 0.18;
+          car.braking = false;
+        } else {
+          carCurrentSpeed = Math.max(0, carCurrentSpeed - 0.006);
+          car.turnSignal = null;
+          car.braking = (loc === 'street') && canDrive && carCurrentSpeed > 0.004;
+        }
+
+        if (carCurrentSpeed > 0.0005) {
+          moveEntity(car, Math.cos(car.angle) * carCurrentSpeed, Math.sin(car.angle) * carCurrentSpeed, minB, maxB, 0.55);
           p.x = car.x; p.y = car.y;
         } else {
-          car.turnSignal = null;
-          car.braking = (loc === 'street') && mag <= 0.02 && canDrive;
+          carCurrentSpeed = 0;
         }
       } else if (mode === 'bike') {
-        if (mag > 0.002) {
+        if (brakeHeld) {
+          bikeCurrentSpeed = Math.max(0, bikeCurrentSpeed - 0.018);
+        } else if (mag > 0.002) {
           const targetAngle = Math.atan2(worldDy, worldDx);
           let diff = targetAngle - bike.angle;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
           bike.angle += diff * 0.2;
-          moveEntity(bike, worldDx * 0.075, worldDy * 0.075, minB, maxB, 0.3);
+          const desiredBikeSpeed = BIKE_SPEED * mag;
+          bikeCurrentSpeed += (desiredBikeSpeed - bikeCurrentSpeed) * 0.22;
+        } else {
+          bikeCurrentSpeed = Math.max(0, bikeCurrentSpeed - 0.005);
+        }
+
+        if (bikeCurrentSpeed > 0.0005) {
+          moveEntity(bike, Math.cos(bike.angle) * bikeCurrentSpeed, Math.sin(bike.angle) * bikeCurrentSpeed, minB, maxB, 0.3);
           p.x = bike.x; p.y = bike.y;
+        } else {
+          bikeCurrentSpeed = 0;
         }
       } else if (mag > 0.002) {
-        moveEntity(p, worldDx * 0.05, worldDy * 0.05, minB, maxB, 0.25);
+        const canRun = runHeld && energy > 0.2;
+        if (canRun) {
+          energy = Math.max(0, energy - RUN_ENERGY_COST_PER_SEC * dtSec);
+          if (energy <= 0.2) {
+            setRunState(false);
+            setMsg('⚡ Энергия на нуле — перешёл на шаг');
+          }
+          if (now - lastEnergyHudSync > 200) {
+            lastEnergyHudSync = now;
+            document.getElementById('energy').textContent = Math.round(energy);
+          }
+        }
+        const footSpeed = canRun ? RUN_SPEED : WALK_SPEED;
+        moveEntity(p, worldDx * footSpeed, worldDy * footSpeed, minB, maxB, 0.25);
       }
 
       cam.x += (p.x - cam.x) * 0.18;
@@ -1555,7 +1684,15 @@
       if (mode !== 'car') {
         const isMoving = mag > 0.002;
         const punching = now < p.punchTime;
-        drawPerson(p.x, p.y, isMoving, punching, mode === 'bike' ? '#16a34a' : '#0f172a', mode === 'bike' ? 'Велик' : '');
+        const runningNow = mode === 'foot' && runHeld && energy > 0.2 && isMoving;
+        drawPerson(
+          p.x,
+          p.y,
+          isMoving,
+          punching,
+          mode === 'bike' ? '#16a34a' : (runningNow ? '#0284c7' : '#0f172a'),
+          mode === 'bike' ? 'Велик' : (runningNow ? 'Бег' : '')
+        );
       }
 
       const clockInfo = getGameClockInfo();
