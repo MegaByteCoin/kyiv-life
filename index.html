@@ -49,7 +49,7 @@
   </div>
 
   <div id="doorMenu" class="panel-box">
-    <div class="panel-title">Выбор входа</div>
+    <div class="panel-title" id="doorMenuTitle">Выбор входа</div>
     <div class="panel-grid">
       <button class="choice-btn" id="enterHouse">🏠 В дом</button>
       <button class="choice-btn" id="enterGarage">🚗 В гараж</button>
@@ -130,7 +130,7 @@
 
     const p = { x: 0, y: 0, inCar: false, punchTime: 0, carriedCanister: null };
     const cam = { x: p.x, y: p.y };
-    const bike = { x: -1.2, y: 1.4, angle: 0 };
+    const bike = { x: -2.0, y: -1.2, angle: 0.4 };
 
     const carColors = [
       { name: 'Синий', top: '#3b82f6', left: '#2563eb', right: '#1d4ed8', cabTop: '#bae6fd', cabSide: '#60a5fa' },
@@ -142,7 +142,7 @@
     let rimStyleIdx = 0;
 
     const car = {
-      x: 1.5, y: 2.5, angle: 0, speed: 0,
+      x: 1.5, y: 2.5, angle: 0,
       engineOn: false, lightsOn: false, braking: false,
       turnSignal: null, hornUntil: 0,
       fuel: 100, condition: 100,
@@ -221,7 +221,7 @@
       document.getElementById('energy').textContent = Math.round(energy);
 
       const controls = document.getElementById('carControls');
-      controls.style.display = (p.inCar && loc === 'street') ? 'flex' : 'none';
+      controls.style.display = p.inCar ? 'flex' : 'none';
       document.getElementById('btnEngine').textContent = car.engineOn ? '🔑 Мотор: ON' : '🔑 Мотор: OFF';
       document.getElementById('btnLights').textContent = car.lightsOn ? '💡 Свет: ON' : '💡 Свет: OFF';
     }
@@ -497,7 +497,7 @@
       ctx.fillStyle = '#fde047';
       ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(loc === 'garage' && carInGarage ? '🚗 ВЫЕХАТЬ (ДЕЙСТВИЕ)' : '🚪 ВЫХОД (ДЕЙСТВИЕ)', exitPos.sx, exitPos.sy - 8);
+      ctx.fillText(loc === 'garage' && p.inCar ? '🚗 ВЫЕХАТЬ (ДЕЙСТВИЕ)' : '🚪 ВЫХОД (ДЕЙСТВИЕ)', exitPos.sx, exitPos.sy - 8);
 
       if (loc === 'house') {
         drawBlock(-2.5, -2.5, 2.2, 1.4, 8, '#f8fafc', '#cbd5e1', '#94a3b8');
@@ -510,10 +510,10 @@
         ctx.fillText('🛠 ГАРАЖ / ПОЛКА (ДЕЙСТВИЕ)', shelfPos.sx, shelfPos.sy - 16);
 
         if (bikeInGarage && !onBike) {
-          drawBikeAt(-2.2, -1.4, 0.4);
+          drawBikeAt(bike.x, bike.y, bike.angle);
         }
         if (carInGarage) {
-          drawCarAt(p.x, p.y, 0);
+          drawCarAt(car.x, car.y, car.angle);
         }
       }
     }
@@ -561,6 +561,7 @@
 
     function openDoorMenuForCar() {
       closeAllMenus();
+      document.getElementById('doorMenuTitle').textContent = 'На машине у гаража';
       enterHouseBtn.style.display = 'none';
       enterGarageBtn.style.display = 'inline-block';
       enterGarageBtn.textContent = '🚗 Заехать в гараж';
@@ -568,8 +569,19 @@
       setMsg('Нажми «Заехать в гараж», чтобы загнать авто');
     }
 
+    function openDoorMenuForBike() {
+      closeAllMenus();
+      document.getElementById('doorMenuTitle').textContent = 'На велике у двери';
+      enterHouseBtn.style.display = 'none';
+      enterGarageBtn.style.display = 'inline-block';
+      enterGarageBtn.textContent = '🚲 В гараж на велике';
+      doorMenu.style.display = 'block';
+      setMsg('Нажми «В гараж на велике», чтобы заехать в гараж');
+    }
+
     function openDoorMenuForFoot() {
       closeAllMenus();
+      document.getElementById('doorMenuTitle').textContent = 'Выбор входа';
       enterHouseBtn.style.display = 'inline-block';
       enterGarageBtn.style.display = 'inline-block';
       enterGarageBtn.textContent = '🚗 В гараж';
@@ -709,16 +721,15 @@
         setMsg('Переложил аптечку в авто');
       });
 
-      addBtn('🚲 Выкатить велик', () => {
-        bikeInGarage = false;
-        onBike = true;
-        setLocation('street');
-        bike.x = mainHouse.doorX - 1.0;
-        bike.y = mainHouse.doorY + 1.0;
-        p.x = bike.x;
-        p.y = bike.y;
-        setMsg('Выкатил велик из гаража на улицу!');
-      });
+      if (bikeInGarage && !onBike) {
+        addBtn('🚲 Сесть на велик в гараже', () => {
+          onBike = true;
+          p.x = bike.x;
+          p.y = bike.y;
+          closeAllMenus();
+          setMsg('🚲 Сел на велик в гараже! Можно кататься по гаражу или выехать');
+        });
+      }
     }
 
     function openGarageMenu() {
@@ -740,19 +751,28 @@
         label.textContent = '🏠 Киев: Внутри дома';
         setMsg('Ты в доме. Подойди к выходу и жми ДЕЙСТВИЕ');
       } else if (loc === 'garage') {
-        onBike = false;
         if (prevLoc === 'street' && p.inCar) {
           carInGarage = true;
-          car.engineOn = false;
-          p.x = -0.8; p.y = 0.5;
-          setMsg('🚗 Заехал в гараж на машине!');
+          car.x = -0.8;
+          car.y = 0.5;
+          car.angle = 0;
+          p.x = car.x;
+          p.y = car.y;
+          setMsg('🚗 Заехал в гараж на машине! Нажми ДЕЙСТВИЕ, чтобы выйти из авто');
+        } else if (prevLoc === 'street' && onBike) {
+          bikeInGarage = true;
+          bike.x = -1.8;
+          bike.y = 1.2;
+          p.x = bike.x;
+          p.y = bike.y;
+          setMsg('🚲 Заехал в гараж на велике! Нажми ДЕЙСТВИЕ, чтобы слезть');
         } else {
           p.x = 0; p.y = 1.5;
-          setMsg('Ты в гараже. У полки 🛠 жми ДЕЙСТВИЕ');
+          setMsg('Ты в гараже. Подойди к полке 🛠 или к машине/велику');
         }
         label.textContent = '🚗 Киев: Гараж';
       } else {
-        if (prevLoc === 'garage' && carInGarage) {
+        if (prevLoc === 'garage' && p.inCar && carInGarage) {
           carInGarage = false;
           car.x = mainHouse.doorX;
           car.y = mainHouse.doorY + 1.3;
@@ -760,7 +780,17 @@
           p.y = car.y;
           p.inCar = true;
           setMsg('🚗 Выехал из гаража на улицу!');
+        } else if (prevLoc === 'garage' && onBike && bikeInGarage) {
+          bikeInGarage = false;
+          bike.x = mainHouse.doorX - 1.0;
+          bike.y = mainHouse.doorY + 1.0;
+          p.x = bike.x;
+          p.y = bike.y;
+          onBike = true;
+          setMsg('🚲 Выехал из гаража на велике!');
         } else {
+          p.inCar = false;
+          onBike = false;
           p.x = mainHouse.doorX;
           p.y = mainHouse.doorY + 0.9;
           setMsg('Снова на улице');
@@ -822,7 +852,7 @@
     jZone.ontouchend = () => { joy.active = false; joy.dx = 0; joy.dy = 0; jStick.style.transform = 'translate(0px, 0px)'; };
 
     document.getElementById('punch').onclick = () => {
-      if (p.inCar || loc !== 'street') return;
+      if (p.inCar || onBike || loc !== 'street') return;
       p.punchTime = Date.now() + 220;
       setMsg('👊 Хук справа!');
     };
@@ -835,12 +865,37 @@
       }
 
       if (loc === 'garage') {
+        if (p.inCar) {
+          p.inCar = false;
+          car.engineOn = false;
+          p.x = Math.max(-3.2, Math.min(3.2, car.x - 0.9));
+          p.y = car.y;
+          setMsg('Вышел из машины в гараже. Машина осталась в гараже');
+          syncHud();
+          return;
+        }
+        if (onBike) {
+          onBike = false;
+          p.x = Math.max(-3.2, Math.min(3.2, bike.x - 0.7));
+          p.y = bike.y;
+          setMsg('Слез с велосипеда в гараже');
+          return;
+        }
         if (Math.hypot(p.x - 0, p.y - 3.2) < 1.8) {
           setLocation('street');
         } else if (Math.hypot(p.x - 2.5, p.y - (-1.5)) < 2.2) {
           openGarageMenu();
+        } else if (carInGarage && Math.hypot(p.x - car.x, p.y - car.y) < 1.5) {
+          p.inCar = true;
+          p.x = car.x; p.y = car.y;
+          setMsg('🚗 Сел в машину в гараже! Заведи мотор или выезжай');
+          syncHud();
+        } else if (bikeInGarage && Math.hypot(p.x - bike.x, p.y - bike.y) < 1.4) {
+          onBike = true;
+          p.x = bike.x; p.y = bike.y;
+          setMsg('🚲 Сел на велик в гараже');
         } else {
-          setMsg('Подойди к полке гаража или к выходу');
+          setMsg('Подойди к полке 🛠, машине, велику или выходу');
         }
         return;
       }
@@ -853,6 +908,8 @@
 
       if (p.inCar && dDoor < 2.3) {
         openDoorMenuForCar();
+      } else if (onBike && dDoor < 2.0) {
+        openDoorMenuForBike();
       } else if (p.inCar) {
         const exitX = car.x - 0.9;
         const exitY = car.y;
@@ -917,8 +974,8 @@
       const worldDy = (joy.dy * 0.5 - joy.dx * 0.5) * 1.4;
       const mag = Math.hypot(worldDx, worldDy);
 
-      const minB = loc === 'street' ? WORLD_MIN + 1 : -3.4;
-      const maxB = loc === 'street' ? WORLD_MAX - 1 : 3.4;
+      const minB = loc === 'street' ? WORLD_MIN + 1 : -3.3;
+      const maxB = loc === 'street' ? WORLD_MAX - 1 : 3.3;
 
       if (loc === 'street' && car.engineOn && !carInGarage) {
         const burnRate = (p.inCar && mag > 0.05) ? 1.8 : 0.45;
@@ -930,8 +987,8 @@
         syncHud();
       }
 
-      if (p.inCar && loc === 'street') {
-        const canDrive = car.engineOn && car.fuel > 0;
+      if (p.inCar) {
+        const canDrive = (loc === 'garage') || (car.engineOn && car.fuel > 0);
         if (mag > 0.02 && canDrive) {
           const targetAngle = Math.atan2(worldDy, worldDx);
           let diff = targetAngle - car.angle;
@@ -939,22 +996,24 @@
           while (diff < -Math.PI) diff += Math.PI * 2;
           car.angle += diff * 0.16;
 
-          if (Math.abs(diff) > 0.25) {
-            car.turnSignal = diff > 0 ? 'right' : 'left';
-          } else {
-            car.turnSignal = null;
+          if (loc === 'street') {
+            if (Math.abs(diff) > 0.25) {
+              car.turnSignal = diff > 0 ? 'right' : 'left';
+            } else {
+              car.turnSignal = null;
+            }
+            car.braking = false;
           }
 
-          car.braking = false;
           const turnFactor = Math.max(0.45, 1 - Math.abs(diff) / Math.PI);
-          const step = 0.095 * mag * turnFactor;
+          const step = (loc === 'garage' ? 0.065 : 0.095) * mag * turnFactor;
           moveEntity(car, Math.cos(car.angle) * step, Math.sin(car.angle) * step, minB, maxB, 0.55);
           p.x = car.x; p.y = car.y;
         } else {
           car.turnSignal = null;
-          car.braking = mag <= 0.02 && canDrive;
+          car.braking = (loc === 'street') && mag <= 0.02 && canDrive;
         }
-      } else if (onBike && loc === 'street') {
+      } else if (onBike) {
         if (mag > 0.002) {
           const targetAngle = Math.atan2(worldDy, worldDx);
           let diff = targetAngle - bike.angle;
@@ -1021,12 +1080,10 @@
         }
       }
 
-      if (!(p.inCar && loc === 'garage' && carInGarage)) {
-        if (!p.inCar || loc !== 'street') {
-          const isMoving = mag > 0.002;
-          const punching = now < p.punchTime;
-          drawPerson(p.x, p.y, isMoving, punching, onBike ? '#16a34a' : '#0f172a', onBike ? 'Велик' : '');
-        }
+      if (!p.inCar) {
+        const isMoving = mag > 0.002;
+        const punching = now < p.punchTime;
+        drawPerson(p.x, p.y, isMoving, punching, onBike ? '#16a34a' : '#0f172a', onBike ? 'Велик' : '');
       }
 
       requestAnimationFrame(loop);
