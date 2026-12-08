@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Kyiv Life 2.5D</title>
-  <!-- Базовые стили и структура интерфейса Kyiv Life 2.5D (canvas, HUD, элементы управления) доступны в полном коде -->
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body { margin: 0; overflow: hidden; background: #14181f; font-family: 'Segoe UI', Roboto, sans-serif; color: #fff; }
@@ -41,10 +40,13 @@
       ✋<br>ДЕЙСТВИЕ
     </button>
   </div>
-    <script>
-      document.addEventListener('click', () => {
-  document.documentElement.requestFullscreen().catch(() => {});
-}, { once: true });
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    document.addEventListener('click', () => {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }, { once: true });
+
     const cv = document.getElementById('game');
     const ctx = cv.getContext('2d');
     const hint = document.getElementById('rotateHint');
@@ -60,6 +62,32 @@
     let money = 500, food = 80, energy = 90;
     const p = { x: 0, y: 0, inCar: false, punchTime: 0 };
     const car = { x: 1.5, y: 2.5 };
+
+    const sb = supabase.createClient(
+      'https://gvpybkrczshklyarfefm.supabase.co',
+      'sb_publishable_RW7VEB0gmSeLSKArTf0qhA_NxGEXvRV'
+    );
+    const myId = 'u_' + Math.random().toString(36).slice(2, 8);
+    const others = {};
+
+    const room = sb.channel('kyiv-yard');
+    room.on('broadcast', { event: 'pos' }, ({ payload }) => {
+      if (payload.id === myId) return;
+      if (!others[payload.id]) {
+        others[payload.id] = { x: payload.x, y: payload.y, tx: payload.x, ty: payload.y, inCar: payload.inCar, t: Date.now() };
+      } else {
+        others[payload.id].tx = payload.x;
+        others[payload.id].ty = payload.y;
+        others[payload.id].inCar = payload.inCar;
+        others[payload.id].t = Date.now();
+      }
+    }).subscribe();
+
+    setInterval(() => {
+      room.send({ type: 'broadcast', event: 'pos', payload: { id: myId, x: p.x, y: p.y, inCar: p.inCar } });
+      for (const id in others) if (Date.now() - others[id].t > 5000) delete others[id];
+    }, 100);
+
     const joy = { active: false, dx: 0, dy: 0 };
 
     function iso(x, y) {
@@ -82,6 +110,34 @@
       ctx.fillStyle = topC;
       ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy - h); ctx.lineTo(p2.sx, p2.sy - h);
       ctx.lineTo(p3.sx, p3.sy - h); ctx.lineTo(p4.sx, p4.sy - h); ctx.fill();
+    }
+
+    function drawPerson(x, y, isMoving, punching, shirtColor, label) {
+      const walk = isMoving ? Math.sin(Date.now() / 110) * 0.08 : 0;
+      drawBlock(x - 0.14, y - 0.08 + walk, 0.12, 0.14, 12, '#1e3a8a', '#172554', '#1e40af');
+      drawBlock(x + 0.02, y - 0.08 - walk, 0.12, 0.14, 12, '#1e3a8a', '#172554', '#1e40af');
+
+      const pos = iso(x, y);
+      ctx.fillStyle = shirtColor;
+      ctx.fillRect(pos.sx - 7, pos.sy - 26, 14, 14);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(pos.sx - 10, pos.sy - 25 + walk * 20, 3, 11);
+      if (punching) {
+        ctx.fillRect(pos.sx + 7, pos.sy - 26, 12, 4);
+      } else {
+        ctx.fillRect(pos.sx + 7, pos.sy - 25 - walk * 20, 3, 11);
+      }
+      ctx.fillStyle = '#fcd34d';
+      ctx.beginPath(); ctx.arc(pos.sx, pos.sy - 32, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#334155';
+      ctx.beginPath(); ctx.arc(pos.sx, pos.sy - 34, 6, Math.PI, 0); ctx.fill();
+
+      if (label) {
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, pos.sx, pos.sy - 44);
+      }
     }
 
     const jZone = document.getElementById('joyZone');
@@ -165,27 +221,20 @@
       drawBlock(car.x - 0.5, car.y - 0.35, 1.0, 0.7, 16, '#3b82f6', '#2563eb', '#1d4ed8');
       drawBlock(car.x - 0.25, car.y - 0.3, 0.5, 0.6, 24, '#93c5fd', '#60a5fa', '#3b82f6');
 
+      for (const id in others) {
+        const o = others[id];
+        const moving = Math.hypot(o.tx - o.x, o.ty - o.y) > 0.02;
+        o.x += (o.tx - o.x) * 0.25;
+        o.y += (o.ty - o.y) * 0.25;
+        if (!o.inCar) {
+          drawPerson(o.x, o.y, moving, false, '#10b981', 'Игрок');
+        }
+      }
+
       if (!p.inCar) {
         const isMoving = Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002;
-        const walk = isMoving ? Math.sin(Date.now() / 110) * 0.08 : 0;
         const punching = Date.now() < p.punchTime;
-
-        drawBlock(p.x - 0.14, p.y - 0.08 + walk, 0.12, 0.14, 12, '#1e3a8a', '#172554', '#1e40af');
-        drawBlock(p.x + 0.02, p.y - 0.08 - walk, 0.12, 0.14, 12, '#1e3a8a', '#172554', '#1e40af');
-        const pos = iso(p.x, p.y);
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(pos.sx - 7, pos.sy - 26, 14, 14);
-        ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(pos.sx - 10, pos.sy - 25 + walk * 20, 3, 11);
-        if (punching) {
-          ctx.fillRect(pos.sx + 7, pos.sy - 26, 12, 4);
-        } else {
-          ctx.fillRect(pos.sx + 7, pos.sy - 25 - walk * 20, 3, 11);
-        }
-        ctx.fillStyle = '#fcd34d';
-        ctx.beginPath(); ctx.arc(pos.sx, pos.sy - 32, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#334155';
-        ctx.beginPath(); ctx.arc(pos.sx, pos.sy - 34, 6, Math.PI, 0); ctx.fill();
+        drawPerson(p.x, p.y, isMoving, punching, '#0f172a', '');
       }
 
       requestAnimationFrame(loop);
@@ -194,5 +243,3 @@
   </script>
 </body>
 </html>
-
-      
