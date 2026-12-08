@@ -22,12 +22,13 @@
       right: calc(12px + var(--safe-right));
       display: flex;
       justify-content: space-between;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 6px;
       background: rgba(15, 23, 42, 0.88);
       border: 1px solid #334155;
       border-radius: 10px;
-      padding: 6px 12px;
-      font-size: 12px;
+      padding: 6px 10px;
+      font-size: 11px;
       font-weight: 700;
       z-index: 20;
     }
@@ -98,6 +99,7 @@
 
   <div class="hud-bar">
     <div id="locLabel">🇺🇦 Киев: Район</div>
+    <div id="timeHud">☀️ День 1 • 06:00</div>
     <div>💵 <span id="money">500</span> ₴</div>
     <div>⛽ <span id="fuelHud">100</span>%</div>
     <div>🌯 <span id="food">80</span>%</div>
@@ -223,6 +225,11 @@
     const WORLD_MIN = -25;
     const WORLD_MAX = 25;
 
+    // 3 реальных часа (10 800 секунд) = 1 игровые сутки
+    const REAL_SECONDS_PER_GAME_DAY = 3 * 60 * 60;
+    let gameDay = 1;
+    let dayProgress = 0.25; // старт в 06:00 игрового времени
+
     let money = 500, food = 80, energy = 90;
     let loc = 'street';
     let carInGarage = false;
@@ -278,13 +285,37 @@
       { x: -7.5, y: WORLD_MIN, w: 3.2, d: WORLD_MAX - WORLD_MIN, axis: 'y' }
     ];
 
+    function getPlayerSaveId() {
+      try {
+        const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+        if (tgUser && tgUser.id) {
+          return 'tg_' + String(tgUser.id);
+        }
+      } catch (e) {}
+
+      try {
+        let localId = localStorage.getItem('kyiv_life_ibf_guest_id');
+        if (!localId) {
+          localId = 'guest_' + Math.random().toString(36).slice(2, 12);
+          localStorage.setItem('kyiv_life_ibf_guest_id', localId);
+        }
+        return localId;
+      } catch (e) {
+        return 'guest_default';
+      }
+    }
+
+    const playerId = getPlayerSaveId();
+    const localSaveKey = 'kyiv_life_ibf_save_' + playerId;
+
     const myId = 'u_' + Math.random().toString(36).slice(2, 8);
     const others = {};
+    let sb = null;
     let room = null;
 
     try {
       if (window.supabase && typeof window.supabase.createClient === 'function') {
-        const sb = window.supabase.createClient(
+        sb = window.supabase.createClient(
           'https://gvpybkrczshklyarfefm.supabase.co',
           'sb_publishable_RW7VEB0gmSeLSKArTf0qhA_NxGEXvRV'
         );
@@ -312,6 +343,211 @@
       document.getElementById('msg').textContent = 'Офлайн-режим: сеть недоступна';
     }
 
+    function buildSavePayload() {
+      return {
+        savedAt: Date.now(),
+        gameDay,
+        dayProgress,
+        money,
+        food,
+        energy,
+        loc,
+        carInGarage,
+        onBike,
+        bikeInGarage,
+        hasLicense,
+        carColorIdx,
+        rimStyleIdx,
+        player: {
+          x: p.x,
+          y: p.y,
+          inCar: p.inCar,
+          carriedCanister: p.carriedCanister
+        },
+        bike: {
+          x: bike.x,
+          y: bike.y,
+          angle: bike.angle
+        },
+        car: {
+          x: car.x,
+          y: car.y,
+          angle: car.angle,
+          engineOn: car.engineOn,
+          lightsOn: car.lightsOn,
+          fuel: car.fuel,
+          condition: car.condition,
+          canisterFuel: car.canisterFuel,
+          hasCanister: car.hasCanister,
+          spares: car.spares,
+          extinguisher: car.extinguisher,
+          medkit: car.medkit,
+          weapon: car.weapon
+        },
+        garageStock: {
+          canisters: [...garageStock.canisters],
+          spares: garageStock.spares,
+          medkits: garageStock.medkits,
+          extinguishers: garageStock.extinguishers
+        }
+      };
+    }
+
+    function applySavePayload(data) {
+      if (!data || typeof data !== 'object') return;
+
+      if (typeof data.gameDay === 'number' && data.gameDay >= 1) gameDay = Math.floor(data.gameDay);
+      if (typeof data.dayProgress === 'number' && data.dayProgress >= 0 && data.dayProgress < 1) dayProgress = data.dayProgress;
+
+      // Если прошло реальное время между закрытием и открытием игры — продвигаем игровые сутки (3 ч = 1 день)
+      if (typeof data.savedAt === 'number' && data.savedAt > 0) {
+        const elapsedSec = Math.max(0, (Date.now() - data.savedAt) / 1000);
+        const totalDaysFloat = (gameDay - 1) + dayProgress + (elapsedSec / REAL_SECONDS_PER_GAME_DAY);
+        gameDay = Math.floor(totalDaysFloat) + 1;
+        dayProgress = totalDaysFloat - Math.floor(totalDaysFloat);
+      }
+
+      if (typeof data.money === 'number') money = data.money;
+      if (typeof data.food === 'number') food = data.food;
+      if (typeof data.energy === 'number') energy = data.energy;
+      if (typeof data.loc === 'string') loc = data.loc;
+      if (typeof data.carInGarage === 'boolean') carInGarage = data.carInGarage;
+      if (typeof data.onBike === 'boolean') onBike = data.onBike;
+      if (typeof data.bikeInGarage === 'boolean') bikeInGarage = data.bikeInGarage;
+      if (typeof data.hasLicense === 'boolean') hasLicense = data.hasLicense;
+      if (typeof data.carColorIdx === 'number') carColorIdx = data.carColorIdx;
+      if (typeof data.rimStyleIdx === 'number') rimStyleIdx = data.rimStyleIdx;
+
+      if (data.player) {
+        if (typeof data.player.x === 'number') p.x = data.player.x;
+        if (typeof data.player.y === 'number') p.y = data.player.y;
+        if (typeof data.player.inCar === 'boolean') p.inCar = data.player.inCar;
+        p.carriedCanister = typeof data.player.carriedCanister === 'number' ? data.player.carriedCanister : null;
+      }
+
+      if (data.bike) {
+        if (typeof data.bike.x === 'number') bike.x = data.bike.x;
+        if (typeof data.bike.y === 'number') bike.y = data.bike.y;
+        if (typeof data.bike.angle === 'number') bike.angle = data.bike.angle;
+      }
+
+      if (data.car) {
+        if (typeof data.car.x === 'number') car.x = data.car.x;
+        if (typeof data.car.y === 'number') car.y = data.car.y;
+        if (typeof data.car.angle === 'number') car.angle = data.car.angle;
+        if (typeof data.car.engineOn === 'boolean') car.engineOn = data.car.engineOn;
+        if (typeof data.car.lightsOn === 'boolean') car.lightsOn = data.car.lightsOn;
+        if (typeof data.car.fuel === 'number') car.fuel = data.car.fuel;
+        if (typeof data.car.condition === 'number') car.condition = data.car.condition;
+        if (typeof data.car.canisterFuel === 'number') car.canisterFuel = data.car.canisterFuel;
+        if (typeof data.car.hasCanister === 'boolean') car.hasCanister = data.car.hasCanister;
+        if (typeof data.car.spares === 'number') car.spares = data.car.spares;
+        if (typeof data.car.extinguisher === 'number') car.extinguisher = data.car.extinguisher;
+        if (typeof data.car.medkit === 'number') car.medkit = data.car.medkit;
+        car.weapon = data.car.weapon || null;
+      }
+
+      if (data.garageStock) {
+        if (Array.isArray(data.garageStock.canisters)) {
+          garageStock.canisters = data.garageStock.canisters.slice(0, 5).map(v => Number(v) || 0);
+          while (garageStock.canisters.length < 5) garageStock.canisters.push(0);
+        }
+        if (typeof data.garageStock.spares === 'number') garageStock.spares = data.garageStock.spares;
+        if (typeof data.garageStock.medkits === 'number') garageStock.medkits = data.garageStock.medkits;
+        if (typeof data.garageStock.extinguishers === 'number') garageStock.extinguishers = data.garageStock.extinguishers;
+      }
+
+      cam.x = p.x;
+      cam.y = p.y;
+
+      const label = document.getElementById('locLabel');
+      if (loc === 'house') label.textContent = '🏠 Киев: Внутри дома';
+      else if (loc === 'garage') label.textContent = '🚗 Киев: Гараж';
+      else label.textContent = '🇺🇦 Киев: Район';
+    }
+
+    async function saveGameProgress() {
+      const payload = buildSavePayload();
+      try {
+        localStorage.setItem(localSaveKey, JSON.stringify(payload));
+      } catch (e) {}
+
+      if (sb) {
+        try {
+          await sb.from('player_saves').upsert({
+            player_id: playerId,
+            save_data: payload,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'player_id' });
+        } catch (e) {}
+      }
+    }
+
+    async function loadGameProgress() {
+      let loaded = false;
+      try {
+        const rawLocal = localStorage.getItem(localSaveKey);
+        if (rawLocal) {
+          applySavePayload(JSON.parse(rawLocal));
+          loaded = true;
+        }
+      } catch (e) {}
+
+      if (sb) {
+        try {
+          const { data, error } = await sb
+            .from('player_saves')
+            .select('save_data')
+            .eq('player_id', playerId)
+            .maybeSingle();
+
+          if (!error && data && data.save_data) {
+            applySavePayload(data.save_data);
+            try {
+              localStorage.setItem(localSaveKey, JSON.stringify(data.save_data));
+            } catch (e) {}
+            loaded = true;
+          }
+        } catch (e) {}
+      }
+
+      syncHud();
+      if (loaded) {
+        setMsg('💾 Прогресс загружен');
+      }
+    }
+
+    function getGameClockInfo() {
+      const totalMinutes = Math.floor(dayProgress * 24 * 60) % (24 * 60);
+      const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+      const mm = String(totalMinutes % 60).padStart(2, '0');
+      const hourNum = Math.floor(totalMinutes / 60);
+
+      let icon = '☀️';
+      let period = 'День';
+      let darkness = 0;
+
+      if (hourNum >= 5 && hourNum < 8) {
+        icon = '🌅';
+        period = 'Утро';
+        darkness = 0.14;
+      } else if (hourNum >= 8 && hourNum < 18) {
+        icon = '☀️';
+        period = 'День';
+        darkness = 0;
+      } else if (hourNum >= 18 && hourNum < 21) {
+        icon = '🌇';
+        period = 'Вечер';
+        darkness = 0.24;
+      } else {
+        icon = '🌙';
+        period = 'Ночь';
+        darkness = 0.42;
+      }
+
+      return { text: `${icon} ${period} ${gameDay} • ${hh}:${mm}`, darkness };
+    }
+
     function setMsg(text) {
       document.getElementById('msg').textContent = text;
     }
@@ -321,6 +557,7 @@
       document.getElementById('fuelHud').textContent = Math.round(car.fuel);
       document.getElementById('food').textContent = Math.round(food);
       document.getElementById('energy').textContent = Math.round(energy);
+      document.getElementById('timeHud').textContent = getGameClockInfo().text;
 
       const controls = document.getElementById('carControls');
       controls.style.display = p.inCar ? 'flex' : 'none';
@@ -709,7 +946,7 @@
         const b = document.createElement('button');
         b.className = 'choice-btn';
         b.textContent = text;
-        b.onclick = () => { fn(); renderCarInventory(); syncHud(); };
+        b.onclick = () => { fn(); renderCarInventory(); syncHud(); saveGameProgress(); };
         list.appendChild(b);
       };
 
@@ -779,7 +1016,7 @@
         const b = document.createElement('button');
         b.className = 'choice-btn';
         b.textContent = text;
-        b.onclick = () => { fn(); renderGarageMenu(); syncHud(); };
+        b.onclick = () => { fn(); renderGarageMenu(); syncHud(); saveGameProgress(); };
         list.appendChild(b);
       };
 
@@ -908,6 +1145,7 @@
         label.textContent = '🇺🇦 Киев: Район';
       }
       syncHud();
+      saveGameProgress();
     }
 
     enterHouseBtn.onclick = () => setLocation('house');
@@ -926,11 +1164,13 @@
       car.engineOn = !car.engineOn;
       setMsg(car.engineOn ? '🔑 Мотор заведён!' : '🔑 Мотор заглушён');
       syncHud();
+      saveGameProgress();
     };
 
     document.getElementById('btnLights').onclick = () => {
       car.lightsOn = !car.lightsOn;
       setMsg(car.lightsOn ? '💡 Фары включены' : '💡 Фары выключены');
+      saveGameProgress();
     };
 
     document.getElementById('btnHorn').onclick = () => {
@@ -988,6 +1228,7 @@
           p.y = car.y;
           setMsg('Вышел из машины в гараже. Машина осталась в гараже');
           syncHud();
+          saveGameProgress();
           return;
         }
         if (onBike) {
@@ -999,6 +1240,7 @@
           p.x = Math.max(-3.2, Math.min(3.2, bike.x - 0.7));
           p.y = bike.y;
           setMsg('Слез с велосипеда в гараже');
+          saveGameProgress();
           return;
         }
         if (Math.hypot(p.x - 0, p.y - 3.2) < 2.0) {
@@ -1010,10 +1252,12 @@
           p.x = car.x; p.y = car.y;
           setMsg('🚗 Сел в машину в гараже! Заведи мотор или выезжай');
           syncHud();
+          saveGameProgress();
         } else if (bikeInGarage && Math.hypot(p.x - bike.x, p.y - bike.y) < 1.8) {
           onBike = true;
           p.x = bike.x; p.y = bike.y;
           setMsg('🚲 Сел на велик в гараже');
+          saveGameProgress();
         } else {
           setMsg('Подойди к полке 🛠, машине, велику или выходу');
         }
@@ -1039,10 +1283,12 @@
         }
         setMsg('Вышел из машины во дворе');
         syncHud();
+        saveGameProgress();
       } else if (onBike) {
         onBike = false;
         p.x = bike.x - 0.7; p.y = bike.y;
         setMsg('Слез с велосипеда');
+        saveGameProgress();
       } else if (dGas < 2.3) {
         if (p.carriedCanister !== null) {
           if (money >= 60) {
@@ -1061,15 +1307,18 @@
           setMsg('Нужно 100 ₴ на заправку бака');
         }
         syncHud();
+        saveGameProgress();
       } else if (dDoor < 1.6) {
         openDoorMenuForFoot();
       } else if (!carInGarage && dCar < 1.5) {
         p.inCar = true;
         setMsg(hasLicense ? '🚗 За рулём! Заведи мотор' : '🚗 За рулём (прав нет — риск при проверке полицией)');
         syncHud();
+        saveGameProgress();
       } else if (!bikeInGarage && dBike < 1.7) {
         onBike = true;
         setMsg('🚲 Сел на велик! Без бензина и прав');
+        saveGameProgress();
       } else if (nearKiosk) {
         if (money >= 80) {
           money -= 80; food = Math.min(100, food + 30); energy = Math.min(100, energy + 15);
@@ -1078,6 +1327,7 @@
           setMsg('Не хватает гривен на шаурму (нужно 80 ₴)!');
         }
         syncHud();
+        saveGameProgress();
       } else {
         setMsg('Подойди к двери дома, АЗС ⛽, ларьку 🌯 или авто 🚗');
       }
@@ -1087,8 +1337,17 @@
 
     function loop() {
       const now = Date.now();
-      const dtSec = (now - lastFuelTick) / 1000;
+      const dtSec = Math.min(2, (now - lastFuelTick) / 1000);
       lastFuelTick = now;
+
+      // Обновление игрового времени: 3 реальных часа = 1 игровой день
+      dayProgress += dtSec / REAL_SECONDS_PER_GAME_DAY;
+      if (dayProgress >= 1) {
+        const extraDays = Math.floor(dayProgress);
+        gameDay += extraDays;
+        dayProgress -= extraDays;
+      }
+      document.getElementById('timeHud').textContent = getGameClockInfo().text;
 
       const worldDx = (joy.dx * 0.5 + joy.dy * 0.5) * 1.4;
       const worldDy = (joy.dy * 0.5 - joy.dx * 0.5) * 1.4;
@@ -1206,10 +1465,25 @@
         drawPerson(p.x, p.y, isMoving, punching, onBike ? '#16a34a' : '#0f172a', onBike ? 'Велик' : '');
       }
 
+      const clockInfo = getGameClockInfo();
+      if (loc === 'street' && clockInfo.darkness > 0) {
+        ctx.fillStyle = `rgba(10, 15, 35, ${clockInfo.darkness})`;
+        ctx.fillRect(0, 0, cv.width, cv.height);
+      }
+
       requestAnimationFrame(loop);
     }
+
+    window.addEventListener('visibilitychange', () => {
+      if (document.hidden) saveGameProgress();
+    });
+    window.addEventListener('pagehide', saveGameProgress);
+    setInterval(saveGameProgress, 15000);
+
     syncHud();
-    loop();
+    loadGameProgress().then(() => {
+      loop();
+    });
   </script>
 </body>
 </html>
