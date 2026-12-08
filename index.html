@@ -101,7 +101,7 @@
     <div id="locLabel">🇺🇦 Киев: Район</div>
     <div id="timeHud">☀️ День 1 • 06:00</div>
     <div>💵 <span id="money">500</span> ₴</div>
-    <div>⛽ <span id="fuelHud">100</span>%</div>
+    <div>⛽ <span id="fuelHud">50.0л (100%)</span></div>
     <div>🌯 <span id="food">80</span>%</div>
     <div>⚡ <span id="energy">90</span>%</div>
   </div>
@@ -225,10 +225,17 @@
     const WORLD_MIN = -25;
     const WORLD_MAX = 25;
 
+    // Топливные параметры в литрах: бак 50 л, канистра 20 л
+    const TANK_MAX_LITERS = 50;
+    const CANISTER_MAX_LITERS = 20;
+    // Расход в литрах в секунду: холостой ход ~0.9 л/мин, езда ~3.6 л/мин
+    const IDLE_BURN_LITERS_PER_SEC = 0.015;
+    const DRIVE_BURN_LITERS_PER_SEC = 0.06;
+
     // 3 реальных часа (10 800 секунд) = 1 игровые сутки
     const REAL_SECONDS_PER_GAME_DAY = 3 * 60 * 60;
     let gameDay = 1;
-    let dayProgress = 0.25; // старт в 06:00 игрового времени
+    let dayProgress = 0.25;
 
     let money = 500, food = 80, energy = 90;
     let loc = 'street';
@@ -254,7 +261,7 @@
       x: 1.5, y: 2.5, angle: 0,
       engineOn: false, lightsOn: false, braking: false,
       turnSignal: null, hornUntil: 0,
-      fuel: 100, condition: 100,
+      fuel: TANK_MAX_LITERS, condition: 100,
       canisterFuel: 0, hasCanister: true,
       spares: 1, extinguisher: 1, medkit: 1, weapon: null
     };
@@ -284,6 +291,20 @@
       { x: WORLD_MIN, y: 4.5, w: WORLD_MAX - WORLD_MIN, d: 3.2, axis: 'x' },
       { x: -7.5, y: WORLD_MIN, w: 3.2, d: WORLD_MAX - WORLD_MIN, axis: 'y' }
     ];
+
+    function clampLiters(val, maxVal) {
+      const n = Number(val);
+      if (!Number.isFinite(n) || n < 0) return 0;
+      return Math.min(maxVal, n);
+    }
+
+    function formatLiters(liters) {
+      return Number(clampLiters(liters, TANK_MAX_LITERS)).toFixed(1);
+    }
+
+    function getFuelPercent() {
+      return Math.round((clampLiters(car.fuel, TANK_MAX_LITERS) / TANK_MAX_LITERS) * 100);
+    }
 
     function getPlayerSaveId() {
       try {
@@ -362,7 +383,7 @@
           x: p.x,
           y: p.y,
           inCar: p.inCar,
-          carriedCanister: p.carriedCanister
+          carriedCanister: p.carriedCanister !== null ? clampLiters(p.carriedCanister, CANISTER_MAX_LITERS) : null
         },
         bike: {
           x: bike.x,
@@ -375,9 +396,9 @@
           angle: car.angle,
           engineOn: car.engineOn,
           lightsOn: car.lightsOn,
-          fuel: car.fuel,
+          fuel: clampLiters(car.fuel, TANK_MAX_LITERS),
           condition: car.condition,
-          canisterFuel: car.canisterFuel,
+          canisterFuel: clampLiters(car.canisterFuel, CANISTER_MAX_LITERS),
           hasCanister: car.hasCanister,
           spares: car.spares,
           extinguisher: car.extinguisher,
@@ -385,7 +406,7 @@
           weapon: car.weapon
         },
         garageStock: {
-          canisters: [...garageStock.canisters],
+          canisters: garageStock.canisters.map(v => clampLiters(v, CANISTER_MAX_LITERS)),
           spares: garageStock.spares,
           medkits: garageStock.medkits,
           extinguishers: garageStock.extinguishers
@@ -399,7 +420,6 @@
       if (typeof data.gameDay === 'number' && data.gameDay >= 1) gameDay = Math.floor(data.gameDay);
       if (typeof data.dayProgress === 'number' && data.dayProgress >= 0 && data.dayProgress < 1) dayProgress = data.dayProgress;
 
-      // Если прошло реальное время между закрытием и открытием игры — продвигаем игровые сутки (3 ч = 1 день)
       if (typeof data.savedAt === 'number' && data.savedAt > 0) {
         const elapsedSec = Math.max(0, (Date.now() - data.savedAt) / 1000);
         const totalDaysFloat = (gameDay - 1) + dayProgress + (elapsedSec / REAL_SECONDS_PER_GAME_DAY);
@@ -422,7 +442,9 @@
         if (typeof data.player.x === 'number') p.x = data.player.x;
         if (typeof data.player.y === 'number') p.y = data.player.y;
         if (typeof data.player.inCar === 'boolean') p.inCar = data.player.inCar;
-        p.carriedCanister = typeof data.player.carriedCanister === 'number' ? data.player.carriedCanister : null;
+        p.carriedCanister = typeof data.player.carriedCanister === 'number'
+          ? clampLiters(data.player.carriedCanister, CANISTER_MAX_LITERS)
+          : null;
       }
 
       if (data.bike) {
@@ -437,9 +459,9 @@
         if (typeof data.car.angle === 'number') car.angle = data.car.angle;
         if (typeof data.car.engineOn === 'boolean') car.engineOn = data.car.engineOn;
         if (typeof data.car.lightsOn === 'boolean') car.lightsOn = data.car.lightsOn;
-        if (typeof data.car.fuel === 'number') car.fuel = data.car.fuel;
+        if (typeof data.car.fuel === 'number') car.fuel = clampLiters(data.car.fuel, TANK_MAX_LITERS);
         if (typeof data.car.condition === 'number') car.condition = data.car.condition;
-        if (typeof data.car.canisterFuel === 'number') car.canisterFuel = data.car.canisterFuel;
+        if (typeof data.car.canisterFuel === 'number') car.canisterFuel = clampLiters(data.car.canisterFuel, CANISTER_MAX_LITERS);
         if (typeof data.car.hasCanister === 'boolean') car.hasCanister = data.car.hasCanister;
         if (typeof data.car.spares === 'number') car.spares = data.car.spares;
         if (typeof data.car.extinguisher === 'number') car.extinguisher = data.car.extinguisher;
@@ -449,7 +471,7 @@
 
       if (data.garageStock) {
         if (Array.isArray(data.garageStock.canisters)) {
-          garageStock.canisters = data.garageStock.canisters.slice(0, 5).map(v => Number(v) || 0);
+          garageStock.canisters = data.garageStock.canisters.slice(0, 5).map(v => clampLiters(v, CANISTER_MAX_LITERS));
           while (garageStock.canisters.length < 5) garageStock.canisters.push(0);
         }
         if (typeof data.garageStock.spares === 'number') garageStock.spares = data.garageStock.spares;
@@ -554,7 +576,7 @@
 
     function syncHud() {
       document.getElementById('money').textContent = money;
-      document.getElementById('fuelHud').textContent = Math.round(car.fuel);
+      document.getElementById('fuelHud').textContent = `${formatLiters(car.fuel)}л (${getFuelPercent()}%)`;
       document.getElementById('food').textContent = Math.round(food);
       document.getElementById('energy').textContent = Math.round(energy);
       document.getElementById('timeHud').textContent = getGameClockInfo().text;
@@ -877,7 +899,7 @@
       ctx.fillStyle = '#334155';
       ctx.beginPath(); ctx.arc(pos.sx, pos.sy - 34, 6, Math.PI, 0); ctx.fill();
 
-      const badge = p.carriedCanister !== null ? `🛢️${p.carriedCanister}%` : '';
+      const badge = p.carriedCanister !== null ? `🛢️${formatLiters(p.carriedCanister)}л` : '';
       if (label || badge) {
         ctx.fillStyle = '#fde047';
         ctx.font = 'bold 10px sans-serif';
@@ -939,7 +961,7 @@
     function renderCarInventory() {
       const list = document.getElementById('carInvList');
       document.getElementById('carInvTitle').textContent =
-        `🎒 Авто (Бак: ${Math.round(car.fuel)}% | Сост: ${Math.round(car.condition)}% | Права: ${hasLicense ? 'есть' : 'нет'})`;
+        `🎒 Авто (Бак: ${formatLiters(car.fuel)}/${TANK_MAX_LITERS}л • ${getFuelPercent()}% | Сост: ${Math.round(car.condition)}% | Права: ${hasLicense ? 'есть' : 'нет'})`;
       list.innerHTML = '';
 
       const addBtn = (text, fn) => {
@@ -951,24 +973,26 @@
       };
 
       if (car.hasCanister) {
-        addBtn(`🛢️ Канистра (${car.canisterFuel}%) -> В бак`, () => {
-          if (car.canisterFuel <= 0) return setMsg('Канистра в авто пустая!');
-          const take = Math.min(100 - car.fuel, car.canisterFuel);
-          car.fuel += take;
-          car.canisterFuel -= take;
-          setMsg(`Залито +${Math.round(take)}% бензина в бак`);
+        addBtn(`🛢️ Канистра (${formatLiters(car.canisterFuel)}/${CANISTER_MAX_LITERS}л) -> В бак`, () => {
+          if (car.canisterFuel <= 0.05) return setMsg('Канистра в авто пустая!');
+          const freeSpace = TANK_MAX_LITERS - car.fuel;
+          if (freeSpace <= 0.05) return setMsg('Бак уже полный (50.0 л)!');
+          const take = Math.min(freeSpace, car.canisterFuel);
+          car.fuel = clampLiters(car.fuel + take, TANK_MAX_LITERS);
+          car.canisterFuel = clampLiters(car.canisterFuel - take, CANISTER_MAX_LITERS);
+          setMsg(`Залито +${formatLiters(take)}л в бак (50л)`);
         });
         addBtn('🤲 Взять канистру с собой', () => {
           if (p.carriedCanister !== null) return setMsg('Ты уже несёшь канистру!');
-          p.carriedCanister = car.canisterFuel;
+          p.carriedCanister = clampLiters(car.canisterFuel, CANISTER_MAX_LITERS);
           car.hasCanister = false;
           car.canisterFuel = 0;
-          setMsg('Взял канистру из авто с собой');
+          setMsg('Взял канистру (20л) из авто с собой');
         });
       } else if (p.carriedCanister !== null) {
-        addBtn(`📥 Положить канистру (${p.carriedCanister}%) в авто`, () => {
+        addBtn(`📥 Положить канистру (${formatLiters(p.carriedCanister)}/${CANISTER_MAX_LITERS}л) в авто`, () => {
           car.hasCanister = true;
-          car.canisterFuel = p.carriedCanister;
+          car.canisterFuel = clampLiters(p.carriedCanister, CANISTER_MAX_LITERS);
           p.carriedCanister = null;
           setMsg('Положил канистру в машину');
         });
@@ -1007,9 +1031,9 @@
 
     function renderGarageMenu() {
       const list = document.getElementById('garageList');
-      const fullCount = garageStock.canisters.filter(v => v > 0).length;
+      const fullCount = garageStock.canisters.filter(v => v > 0.05).length;
       document.getElementById('garageTitle').textContent =
-        `🛠 Гараж | Канистр: 5 (полных: ${fullCount}) | Запасок: ${garageStock.spares} | Сост. авто: ${Math.round(car.condition)}%`;
+        `🛠 Гараж | Канистр 20л: 5 (с топливом: ${fullCount}) | Запасок: ${garageStock.spares} | Бак: ${formatLiters(car.fuel)}л`;
       list.innerHTML = '';
 
       const addBtn = (text, fn) => {
@@ -1020,22 +1044,22 @@
         list.appendChild(b);
       };
 
-      addBtn('🤲 Взять канистру из гаража', () => {
+      addBtn('🤲 Взять канистру (20л) из гаража', () => {
         if (p.carriedCanister !== null) return setMsg('Ты уже несёшь канистру!');
-        const idx = garageStock.canisters.findIndex(v => v > 0);
+        const idx = garageStock.canisters.findIndex(v => v > 0.05);
         const pickIdx = idx >= 0 ? idx : 0;
-        p.carriedCanister = garageStock.canisters[pickIdx];
+        p.carriedCanister = clampLiters(garageStock.canisters[pickIdx], CANISTER_MAX_LITERS);
         garageStock.canisters[pickIdx] = 0;
-        setMsg(`Взял канистру (${p.carriedCanister}%) из гаража`);
+        setMsg(`Взял канистру (${formatLiters(p.carriedCanister)}/${CANISTER_MAX_LITERS}л) из гаража`);
       });
 
       if (p.carriedCanister !== null) {
-        addBtn(`📥 Оставить канистру (${p.carriedCanister}%) в гараже`, () => {
-          const emptyIdx = garageStock.canisters.findIndex(v => v === 0);
+        addBtn(`📥 Оставить канистру (${formatLiters(p.carriedCanister)}/${CANISTER_MAX_LITERS}л) в гараже`, () => {
+          const emptyIdx = garageStock.canisters.findIndex(v => v <= 0.05);
           const putIdx = emptyIdx >= 0 ? emptyIdx : 0;
-          garageStock.canisters[putIdx] = Math.max(garageStock.canisters[putIdx], p.carriedCanister);
+          garageStock.canisters[putIdx] = clampLiters(Math.max(garageStock.canisters[putIdx], p.carriedCanister), CANISTER_MAX_LITERS);
           p.carriedCanister = null;
-          setMsg('Оставил канистру в гараже');
+          setMsg('Оставил канистру (20л) в гараже');
         });
       }
 
@@ -1158,8 +1182,8 @@
     document.getElementById('closeGarageMenu').onclick = closeAllMenus;
 
     document.getElementById('btnEngine').onclick = () => {
-      if (car.fuel <= 0 && !car.engineOn) {
-        return setMsg('Нет бензина! Заправь бак или залей из канистры');
+      if (car.fuel <= 0.02 && !car.engineOn) {
+        return setMsg('Бак пуст (0.0л)! Заправься на АЗС или залей из 20л канистры');
       }
       car.engineOn = !car.engineOn;
       setMsg(car.engineOn ? '🔑 Мотор заведён!' : '🔑 Мотор заглушён');
@@ -1291,20 +1315,39 @@
         saveGameProgress();
       } else if (dGas < 2.3) {
         if (p.carriedCanister !== null) {
-          if (money >= 60) {
-            money -= 60;
-            p.carriedCanister = 100;
-            setMsg('⛽ Заправил канистру в руках (-60 ₴)!');
+          const missingCan = CANISTER_MAX_LITERS - p.carriedCanister;
+          if (missingCan <= 0.05) {
+            setMsg('Канистра в руках уже полная (20.0л)!');
           } else {
-            setMsg('Нужно 60 ₴ на заправку канистры');
+            const cost = Math.max(10, Math.round((missingCan / CANISTER_MAX_LITERS) * 60));
+            if (money >= cost) {
+              money -= cost;
+              const added = missingCan;
+              p.carriedCanister = CANISTER_MAX_LITERS;
+              setMsg(`⛽ Заправил канистру (+${formatLiters(added)}л до 20.0л, -${cost} ₴)`);
+            } else {
+              setMsg(`Нужно ${cost} ₴ на заправку канистры (20л)`);
+            }
           }
-        } else if (money >= 100) {
-          money -= 100;
-          car.fuel = 100;
-          if (car.hasCanister) car.canisterFuel = 100;
-          setMsg('⛽ Бак (и канистра в авто) заправлены до 100% (-100 ₴)');
         } else {
-          setMsg('Нужно 100 ₴ на заправку бака');
+          const missingTank = TANK_MAX_LITERS - car.fuel;
+          if (missingTank <= 0.05 && (!car.hasCanister || car.canisterFuel >= CANISTER_MAX_LITERS - 0.05)) {
+            setMsg('Бак (50.0л) и канистра уже полные!');
+          } else {
+            const tankCost = missingTank > 0.05 ? Math.max(15, Math.round((missingTank / TANK_MAX_LITERS) * 100)) : 0;
+            const missingCan = car.hasCanister ? Math.max(0, CANISTER_MAX_LITERS - car.canisterFuel) : 0;
+            const canCost = missingCan > 0.05 ? Math.max(10, Math.round((missingCan / CANISTER_MAX_LITERS) * 60)) : 0;
+            const totalCost = tankCost + canCost;
+
+            if (money >= totalCost) {
+              money -= totalCost;
+              car.fuel = TANK_MAX_LITERS;
+              if (car.hasCanister) car.canisterFuel = CANISTER_MAX_LITERS;
+              setMsg(`⛽ Бак заправлен до ${TANK_MAX_LITERS}.0л${car.hasCanister ? ' + канистра 20.0л' : ''} (-${totalCost} ₴)`);
+            } else {
+              setMsg(`Нужно ${totalCost} ₴ на заправку`);
+            }
+          }
         }
         syncHud();
         saveGameProgress();
@@ -1357,17 +1400,19 @@
       const maxB = loc === 'street' ? WORLD_MAX - 1 : 3.3;
 
       if (loc === 'street' && car.engineOn && !carInGarage) {
-        const burnRate = (p.inCar && mag > 0.05) ? 1.8 : 0.45;
+        const isDriving = p.inCar && mag > 0.05;
+        const burnRate = isDriving ? DRIVE_BURN_LITERS_PER_SEC : IDLE_BURN_LITERS_PER_SEC;
         car.fuel = Math.max(0, car.fuel - burnRate * dtSec);
-        if (car.fuel <= 0) {
+        if (car.fuel <= 0.001) {
+          car.fuel = 0;
           car.engineOn = false;
-          setMsg('⛽ Бензин закончился! Мотор заглох');
+          setMsg('⛽ Бензин закончился (0.0л)! Мотор заглох');
         }
         syncHud();
       }
 
       if (p.inCar) {
-        const canDrive = (loc === 'garage') || (car.engineOn && car.fuel > 0);
+        const canDrive = (loc === 'garage') || (car.engineOn && car.fuel > 0.001);
         if (mag > 0.02 && canDrive) {
           const targetAngle = Math.atan2(worldDy, worldDx);
           let diff = targetAngle - car.angle;
