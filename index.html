@@ -149,50 +149,44 @@
       };
     }
 
-    function rotatePt(px, py, cx, cy, ang) {
-      const dx = px - cx;
-      const dy = py - cy;
-      const c = Math.cos(ang);
-      const s = Math.sin(ang);
-      return {
-        x: cx + dx * c - dy * s,
-        y: cy + dx * s + dy * c
-      };
-    }
-
-    function drawRotatedBox(cx, cy, w, d, h, ang, topC, leftC, rightC) {
+    function drawIsoPrism(cx, cy, w, d, h, ang, topC, leftC, rightC) {
+      const c = Math.cos(ang), s = Math.sin(ang);
       const hw = w / 2, hd = d / 2;
-      const raw = [
-        rotatePt(cx - hw, cy - hd, cx, cy, ang),
-        rotatePt(cx + hw, cy - hd, cx, cy, ang),
-        rotatePt(cx + hw, cy + hd, cx, cy, ang),
-        rotatePt(cx - hw, cy + hd, cx, cy, ang)
-      ];
-      const pts = raw.map(pt => iso(pt.x, pt.y));
+      const corners = [
+        { lx: -hw, ly: -hd },
+        { lx: hw, ly: -hd },
+        { lx: hw, ly: hd },
+        { lx: -hw, ly: hd }
+      ].map(pt => ({
+        x: cx + pt.lx * c - pt.ly * s,
+        y: cy + pt.lx * s + pt.ly * c
+      }));
 
-      ctx.fillStyle = leftC;
-      ctx.beginPath();
-      ctx.moveTo(pts[3].sx, pts[3].sy);
-      ctx.lineTo(pts[2].sx, pts[2].sy);
-      ctx.lineTo(pts[2].sx, pts[2].sy - h);
-      ctx.lineTo(pts[3].sx, pts[3].sy - h);
-      ctx.closePath(); ctx.fill();
+      const proj = corners.map(pt => ({ ...pt, ...iso(pt.x, pt.y) }));
 
-      ctx.fillStyle = rightC;
-      ctx.beginPath();
-      ctx.moveTo(pts[2].sx, pts[2].sy);
-      ctx.lineTo(pts[1].sx, pts[1].sy);
-      ctx.lineTo(pts[1].sx, pts[1].sy - h);
-      ctx.lineTo(pts[2].sx, pts[2].sy - h);
-      ctx.closePath(); ctx.fill();
+      for (let i = 0; i < 4; i++) {
+        const a = proj[i];
+        const b = proj[(i + 1) % 4];
+        if (b.sy > a.sy || (Math.abs(b.sy - a.sy) < 0.5 && b.sx > a.sx)) {
+          ctx.fillStyle = (i % 2 === 0) ? leftC : rightC;
+          ctx.beginPath();
+          ctx.moveTo(a.sx, a.sy);
+          ctx.lineTo(b.sx, b.sy);
+          ctx.lineTo(b.sx, b.sy - h);
+          ctx.lineTo(a.sx, a.sy - h);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
 
       ctx.fillStyle = topC;
       ctx.beginPath();
-      ctx.moveTo(pts[0].sx, pts[0].sy - h);
-      ctx.lineTo(pts[1].sx, pts[1].sy - h);
-      ctx.lineTo(pts[2].sx, pts[2].sy - h);
-      ctx.lineTo(pts[3].sx, pts[3].sy - h);
-      ctx.closePath(); ctx.fill();
+      ctx.moveTo(proj[0].sx, proj[0].sy - h);
+      for (let i = 1; i < 4; i++) {
+        ctx.lineTo(proj[i].sx, proj[i].sy - h);
+      }
+      ctx.closePath();
+      ctx.fill();
     }
 
     function drawBlock(x, y, w, d, h, topC, leftC, rightC) {
@@ -211,9 +205,35 @@
     }
 
     function drawCarAt(x, y, ang = 0) {
-      drawRotatedBox(x, y, 1.05, 0.72, 15, ang, '#3b82f6', '#2563eb', '#1d4ed8');
-      const cabOffset = rotatePt(x + 0.05, y, x, y, ang);
-      drawRotatedBox(cabOffset.x, cabOffset.y, 0.52, 0.62, 23, ang, '#93c5fd', '#60a5fa', '#3b82f6');
+      const c = Math.cos(ang), s = Math.sin(ang);
+      const localToWorld = (lx, ly) => ({
+        x: x + lx * c - ly * s,
+        y: y + lx * s + ly * c
+      });
+
+      const wheels = [
+        { lx: 0.34, ly: -0.42 },
+        { lx: 0.34, ly: 0.42 },
+        { lx: -0.34, ly: -0.42 },
+        { lx: -0.34, ly: 0.42 }
+      ];
+      for (const w of wheels) {
+        const wp = localToWorld(w.lx, w.ly);
+        drawIsoPrism(wp.x, wp.y, 0.24, 0.14, 7, ang, '#111827', '#090d16', '#1f2937');
+      }
+
+      drawIsoPrism(x, y, 1.25, 0.76, 11, ang, '#3b82f6', '#2563eb', '#1d4ed8');
+
+      const cab = localToWorld(-0.08, 0);
+      drawIsoPrism(cab.x, cab.y, 0.64, 0.64, 18, ang, '#bae6fd', '#60a5fa', '#3b82f6');
+
+      const hl1 = localToWorld(0.64, -0.24);
+      const hl2 = localToWorld(0.64, 0.24);
+      const p1 = iso(hl1.x, hl1.y);
+      const p2 = iso(hl2.x, hl2.y);
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath(); ctx.arc(p1.sx, p1.sy - 6, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(p2.sx, p2.sy - 6, 3, 0, Math.PI * 2); ctx.fill();
     }
 
     function drawRoads() {
@@ -575,4 +595,4 @@
     loop();
   </script>
 </body>
-</html>
+  </html>
