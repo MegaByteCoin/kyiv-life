@@ -2,30 +2,90 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Kyiv Life 2.5D</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Kyiv Life: IBF</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body { margin: 0; overflow: hidden; background: #14181f; font-family: 'Segoe UI', Roboto, sans-serif; color: #fff; }
     canvas { display: block; width: 100vw; height: 100vh; }
+    .hud-bar {
+      position: fixed;
+      top: calc(8px + var(--safe-top));
+      left: calc(12px + var(--safe-left));
+      right: calc(12px + var(--safe-right));
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      z-index: 20;
+    }
+    .msg-box {
+      position: fixed;
+      top: calc(44px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.78);
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-size: 11px;
+      color: #fde047;
+      white-space: nowrap;
+      max-width: 95vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 20;
+    }
     .choice-btn {
       padding: 9px 13px; border-radius: 10px; border: 2px solid #fde047;
       background: rgba(15, 23, 42, 0.96); color: #fff; font-weight: 800; font-size: 12px;
     }
     .panel-box {
-      display: none; position: fixed; bottom: 112px; left: 50%; transform: translateX(-50%);
+      display: none; position: fixed; bottom: calc(112px + var(--safe-bottom)); left: 50%; transform: translateX(-50%);
       background: rgba(15, 23, 42, 0.96); border: 2px solid #475569; border-radius: 14px;
       padding: 10px 12px; z-index: 60; max-width: 94vw; box-shadow: 0 10px 25px rgba(0,0,0,0.65);
     }
     .panel-title { font-size: 12px; font-weight: 800; color: #fde047; margin-bottom: 8px; text-align: center; }
     .panel-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
     .car-bar {
-      display: none; position: fixed; bottom: 104px; right: 18px;
+      display: none; position: fixed; bottom: calc(104px + var(--safe-bottom)); right: calc(18px + var(--safe-right));
       gap: 6px; flex-wrap: wrap; max-width: 290px; justify-content: flex-end; z-index: 40;
     }
     .car-btn {
       padding: 7px 10px; border-radius: 10px; border: 1px solid #94a3b8;
       background: rgba(15, 23, 42, 0.9); color: #fff; font-weight: 800; font-size: 11px;
+    }
+    #joyZone {
+      position: fixed;
+      bottom: calc(20px + var(--safe-bottom));
+      left: calc(24px + var(--safe-left));
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.12);
+      border: 2px solid rgba(255,255,255,0.25);
+      touch-action: none;
+      z-index: 30;
+    }
+    #actionPad {
+      position: fixed;
+      bottom: calc(24px + var(--safe-bottom));
+      right: calc(24px + var(--safe-right));
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      z-index: 30;
     }
   </style>
 </head>
@@ -36,7 +96,7 @@
 
   <canvas id="game"></canvas>
 
-  <div style="position:fixed;top:8px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;background:rgba(15,23,42,0.88);border:1px solid #334155;border-radius:10px;padding:6px 12px;font-size:12px;font-weight:700;">
+  <div class="hud-bar">
     <div id="locLabel">🇺🇦 Киев: Район</div>
     <div>💵 <span id="money">500</span> ₴</div>
     <div>⛽ <span id="fuelHud">100</span>%</div>
@@ -44,7 +104,7 @@
     <div>⚡ <span id="energy">90</span>%</div>
   </div>
 
-  <div id="msg" style="position:fixed;top:44px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.78);border-radius:8px;padding:5px 12px;font-size:11px;color:#fde047;white-space:nowrap;max-width:95vw;overflow:hidden;text-overflow:ellipsis;">
+  <div id="msg" class="msg-box">
     Подойди к дому, АЗС, ларьку или авто и жми ДЕЙСТВИЕ
   </div>
 
@@ -89,11 +149,11 @@
     <button class="car-btn" id="btnCarInv">🎒 Авто</button>
   </div>
 
-  <div id="joyZone" style="position:fixed;bottom:20px;left:24px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,0.12);border:2px solid rgba(255,255,255,0.25);touch-action:none;">
+  <div id="joyZone">
     <div id="joyStick" style="position:absolute;top:33px;left:33px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,0.65);pointer-events:none;"></div>
   </div>
 
-  <div style="position:fixed;bottom:24px;right:24px;display:flex;gap:14px;align-items:center;">
+  <div id="actionPad">
     <button id="punch" style="width:66px;height:66px;border-radius:50%;border:2px solid #fca5a5;background:rgba(239,68,68,0.85);color:#fff;font-weight:900;font-size:11px;box-shadow:0 4px 12px rgba(0,0,0,0.5);">
       👊<br>УДАР
     </button>
@@ -104,15 +164,45 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
+    const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+
+    function initTelegramApp() {
+      if (!tg) return;
+      try {
+        tg.ready();
+        if (typeof tg.expand === 'function') tg.expand();
+        if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
+      } catch (e) {}
+    }
+
+    function requestBestFullscreen() {
+      initTelegramApp();
+      if (tg && typeof tg.requestFullscreen === 'function') {
+        try {
+          const res = tg.requestFullscreen();
+          if (res && typeof res.catch === 'function') res.catch(() => {});
+        } catch (e) {}
+      }
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        try {
+          const r = document.documentElement.requestFullscreen();
+          if (r && typeof r.catch === 'function') r.catch(() => {});
+        } catch (e) {}
+      }
+    }
+
+    initTelegramApp();
+
     window.addEventListener('error', (e) => {
       const m = document.getElementById('msg');
-      if (m) m.textContent = 'Ошибка: ' + (e.message || 'скрипта');
+      if (m) {
+        const detail = e && e.message && e.message !== 'Script error.' ? e.message : 'сценария (проверь консоль/скрипты)';
+        m.textContent = 'Ошибка: ' + detail;
+      }
     });
 
-    document.addEventListener('click', () => {
-      if (document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      }
+    document.addEventListener('pointerdown', () => {
+      requestBestFullscreen();
     }, { once: true });
 
     const cv = document.getElementById('game');
@@ -125,6 +215,9 @@
       hint.style.display = (window.innerHeight > window.innerWidth) ? 'flex' : 'none';
     }
     window.addEventListener('resize', resize);
+    if (tg && typeof tg.onEvent === 'function') {
+      tg.onEvent('viewportChanged', resize);
+    }
     resize();
 
     const WORLD_MIN = -25;
@@ -853,6 +946,7 @@
 
     function handleJoy(e) {
       e.preventDefault();
+      requestBestFullscreen();
       const t = e.touches ? e.touches[0] : e;
       const rect = jZone.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
@@ -872,12 +966,14 @@
     jZone.ontouchend = () => { joy.active = false; joy.dx = 0; joy.dy = 0; jStick.style.transform = 'translate(0px, 0px)'; };
 
     document.getElementById('punch').onclick = () => {
+      requestBestFullscreen();
       if (p.inCar || onBike || loc !== 'street') return;
       p.punchTime = Date.now() + 220;
       setMsg('👊 Хук справа!');
     };
 
     document.getElementById('act').onclick = () => {
+      requestBestFullscreen();
       if (loc === 'house') {
         if (Math.hypot(p.x - 0, p.y - 3.2) < 1.8) setLocation('street');
         else setMsg('Подойди к выходу внизу комнаты');
