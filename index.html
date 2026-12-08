@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Kyiv Life 2.5D</title>
+  <!-- Базовые стили и структура интерфейса Kyiv Life 2.5D (canvas, HUD, элементы управления) доступны в полном коде -->
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; overflow: hidden; background: #14181f; font-family: 'Segoe UI', Roboto, sans-serif; color: #fff; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div style="position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;background:rgba(15,23,42,0.85);border:1px solid #334155;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;">
+    <div>🇺🇦 Киев: Двор</div>
+    <div>💵 <span id="money">500</span> ₴</div>
+    <div>🌯 <span id="food">80</span>%</div>
+    <div>⚡ <span id="energy">90</span>%</div>
+  </div>
+
+  <div id="msg" style="position:fixed;top:56px;left:10px;right:10px;text-align:center;background:rgba(0,0,0,0.75);border-radius:10px;padding:8px;font-size:13px;color:#fde047;">
+    Подойди к ларьку или авто и жми ДЕЙСТВИЕ
+  </div>
+
+  <div style="position:fixed;bottom:18px;left:16px;display:grid;grid-template-columns:repeat(3,48px);gap:6px;">
+    <div></div>
+    <button id="up" style="height:48px;border-radius:12px;border:none;background:rgba(255,255,255,0.2);color:#fff;font-size:20px;">⬆️</button>
+    <div></div>
+    <button id="left" style="height:48px;border-radius:12px;border:none;background:rgba(255,255,255,0.2);color:#fff;font-size:20px;">⬅️</button>
+    <button id="down" style="height:48px;border-radius:12px;border:none;background:rgba(255,255,255,0.2);color:#fff;font-size:20px;">⬇️</button>
+    <button id="right" style="height:48px;border-radius:12px;border:none;background:rgba(255,255,255,0.2);color:#fff;font-size:20px;">➡️</button>
+  </div>
+
+  <button id="act" style="position:fixed;bottom:36px;right:18px;padding:16px 20px;border-radius:16px;border:none;background:#f59e0b;color:#111;font-weight:900;font-size:15px;box-shadow:0 4px 12px rgba(0,0,0,0.5);">
+    ✋ ДЕЙСТВИЕ
+  </button>
+  <script>
+    const cv = document.getElementById('game');
+    const ctx = cv.getContext('2d');
+    function resize() { cv.width = window.innerWidth; cv.height = window.innerHeight; }
+    window.addEventListener('resize', resize); resize();
+
+    let money = 500, food = 80, energy = 90;
+    const p = { x: 0, y: 0, inCar: false };
+    const car = { x: 1.5, y: 2.5, angle: 0 };
+    const keys = { up: false, down: false, left: false, right: false };
+
+    function iso(x, y) {
+      return {
+        sx: cv.width / 2 + (x - y) * 38,
+        sy: cv.height / 2 + (x + y) * 19
+      };
+    }
+
+    function drawBlock(x, y, w, d, h, topC, leftC, rightC) {
+      const p1 = iso(x, y), p2 = iso(x + w, y), p3 = iso(x + w, y + d), p4 = iso(x, y + d);
+      ctx.fillStyle = leftC;
+      ctx.beginPath(); ctx.moveTo(p4.sx, p4.sy); ctx.lineTo(p3.sx, p3.sy);
+      ctx.lineTo(p3.sx, p3.sy - h); ctx.lineTo(p4.sx, p4.sy - h); ctx.fill();
+
+      ctx.fillStyle = rightC;
+      ctx.beginPath(); ctx.moveTo(p3.sx, p3.sy); ctx.lineTo(p2.sx, p2.sy);
+      ctx.lineTo(p2.sx, p2.sy - h); ctx.lineTo(p3.sx, p3.sy - h); ctx.fill();
+
+      ctx.fillStyle = topC;
+      ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy - h); ctx.lineTo(p2.sx, p2.sy - h);
+      ctx.lineTo(p3.sx, p3.sy - h); ctx.lineTo(p4.sx, p4.sy - h); ctx.fill();
+    }
+
+    function bindBtn(id, k) {
+      const b = document.getElementById(id);
+      b.ontouchstart = (e) => { e.preventDefault(); keys[k] = true; };
+      b.ontouchend = (e) => { e.preventDefault(); keys[k] = false; };
+      b.onmousedown = () => keys[k] = true;
+      b.onmouseup = () => keys[k] = false;
+    }
+    bindBtn('up', 'up'); bindBtn('down', 'down'); bindBtn('left', 'left'); bindBtn('right', 'right');
+
+    document.getElementById('act').onclick = () => {
+      const msg = document.getElementById('msg');
+      const dCar = Math.hypot(p.x - car.x, p.y - car.y);
+      const dKiosk = Math.hypot(p.x - (-2.5), p.y - (-1.5));
+
+      if (p.inCar) {
+        p.inCar = false; p.x = car.x - 0.8; p.y = car.y;
+        msg.textContent = 'Ты вышел из машины во дворе';
+      } else if (dCar < 1.3) {
+        p.inCar = true;
+        msg.textContent = '🚗 Ты за рулём! Жми стрелки, чтобы ехать';
+      } else if (dKiosk < 1.6) {
+        if (money >= 80) {
+          money -= 80; food = Math.min(100, food + 30); energy = Math.min(100, energy + 15);
+          document.getElementById('money').textContent = money;
+          document.getElementById('food').textContent = food;
+          document.getElementById('energy').textContent = energy;
+          msg.textContent = '🌯 Купил киевскую шаурму (-80 ₴)! Сытость +30%';
+        } else {
+          msg.textContent = 'Не хватает гривен на шаурму (нужно 80 ₴)!';
+        }
+      } else {
+        msg.textContent = 'Подойди ближе к ларьку 🌯 или к машине 🚗';
+      }
+    };
+
+    function loop() {
+      const sp = p.inCar ? 0.08 : 0.045;
+      let dx = 0, dy = 0;
+      if (keys.up) { dx -= sp; dy -= sp; }
+      if (keys.down) { dx += sp; dy += sp; }
+      if (keys.left) { dx -= sp; dy += sp; }
+      if (keys.right) { dx += sp; dy -= sp; }
+
+      if (dx !== 0 || dy !== 0) {
+        if (p.inCar) { car.x = Math.max(-5, Math.min(5, car.x + dx)); car.y = Math.max(-5, Math.min(5, car.y + dy)); p.x = car.x; p.y = car.y; }
+        else { p.x = Math.max(-5, Math.min(5, p.x + dx)); p.y = Math.max(-5, Math.min(5, p.y + dy)); }
+      }
+
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      drawBlock(-6, -6, 12, 12, 4, '#2d3748', '#1a202c', '#171923');
+      drawBlock(-1, -6, 3, 12, 5, '#4a5568', '#2d3748', '#1a202c');
+
+      drawBlock(-5.5, -5.5, 3.5, 2.5, 95, '#94a3b8', '#64748b', '#475569');
+      drawBlock(-3.2, -2.2, 1.4, 1.4, 34, '#f59e0b', '#d97706', '#b45309');
+
+      drawBlock(car.x - 0.5, car.y - 0.35, 1.0, 0.7, 16, '#3b82f6', '#2563eb', '#1d4ed8');
+      drawBlock(car.x - 0.25, car.y - 0.3, 0.5, 0.6, 24, '#93c5fd', '#60a5fa', '#3b82f6');
+
+      if (!p.inCar) {
+        drawBlock(p.x - 0.2, p.y - 0.2, 0.4, 0.4, 24, '#fde047', '#eab308', '#ca8a04');
+      }
+
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
