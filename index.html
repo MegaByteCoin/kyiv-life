@@ -167,8 +167,9 @@
       for (let i = 0; i < 4; i++) {
         const a = proj[i];
         const b = proj[(i + 1) % 4];
-        if (b.sy > a.sy || (Math.abs(b.sy - a.sy) < 0.5 && b.sx > a.sx)) {
-          ctx.fillStyle = (i % 2 === 0) ? leftC : rightC;
+        const camDot = (b.y - a.y) - (b.x - a.x);
+        if (camDot > 0.0001) {
+          ctx.fillStyle = (i % 2 === 0) ? rightC : leftC;
           ctx.beginPath();
           ctx.moveTo(a.sx, a.sy);
           ctx.lineTo(b.sx, b.sy);
@@ -212,17 +213,17 @@
       });
 
       const wheels = [
-        { lx: 0.34, ly: -0.42 },
-        { lx: 0.34, ly: 0.42 },
-        { lx: -0.34, ly: -0.42 },
-        { lx: -0.34, ly: 0.42 }
+        { lx: 0.34, ly: -0.40 },
+        { lx: 0.34, ly: 0.40 },
+        { lx: -0.34, ly: -0.40 },
+        { lx: -0.34, ly: 0.40 }
       ];
       for (const w of wheels) {
         const wp = localToWorld(w.lx, w.ly);
         drawIsoPrism(wp.x, wp.y, 0.24, 0.14, 7, ang, '#111827', '#090d16', '#1f2937');
       }
 
-      drawIsoPrism(x, y, 1.25, 0.76, 11, ang, '#3b82f6', '#2563eb', '#1d4ed8');
+      drawIsoPrism(x, y, 1.26, 0.76, 11, ang, '#3b82f6', '#2563eb', '#1d4ed8');
 
       const cab = localToWorld(-0.08, 0);
       drawIsoPrism(cab.x, cab.y, 0.64, 0.64, 18, ang, '#bae6fd', '#60a5fa', '#3b82f6');
@@ -595,4 +596,4 @@
     loop();
   </script>
 </body>
-  </html>
+</html>
