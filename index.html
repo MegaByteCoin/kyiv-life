@@ -42,6 +42,9 @@
     </button>
   </div>
     <script>
+      document.addEventListener('click', () => {
+  document.documentElement.requestFullscreen().catch(() => {});
+}, { once: true });
     const cv = document.getElementById('game');
     const ctx = cv.getContext('2d');
     const hint = document.getElementById('rotateHint');
