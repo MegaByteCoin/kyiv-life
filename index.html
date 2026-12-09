@@ -1,1 +1,2308 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Kyiv Life: IBF (GTA Cam)</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; overflow: hidden; background: #101622; font-family: 'Segoe UI', Roboto, sans-serif; color: #fff; }
+    canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+    .hud-bar {
+      position: fixed;
+      top: calc(18px + var(--safe-top));
+      left: calc(10px + var(--safe-left));
+      right: calc(10px + var(--safe-right));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid #475569;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      z-index: 20;
+    }
+    .msg-box {
+      position: fixed;
+      top: calc(54px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #64748b;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 11px;
+      color: #fde047;
+      white-space: nowrap;
+      max-width: 95vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 20;
+    }
+    .choice-btn {
+      padding: 9px 13px; border-radius: 6px; border: 2px solid #fde047;
+      background: rgba(15, 23, 42, 0.97); color: #fff; font-weight: 800; font-size: 12px;
+    }
+    .panel-box {
+      display: none; position: fixed; bottom: calc(112px + var(--safe-bottom)); left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.97); border: 2px solid #64748b; border-radius: 8px;
+      padding: 10px 12px; z-index: 60; max-width: 94vw; box-shadow: 0 10px 25px rgba(0,0,0,0.7);
+    }
+    .panel-title { font-size: 12px; font-weight: 800; color: #fde047; margin-bottom: 8px; text-align: center; }
+    .panel-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .car-bar {
+      display: none; position: fixed; bottom: calc(104px + var(--safe-bottom)); right: calc(18px + var(--safe-right));
+      gap: 6px; flex-wrap: wrap; max-width: 260px; justify-content: flex-end; z-index: 40;
+    }
+    .car-btn {
+      padding: 7px 10px; border-radius: 6px; border: 1px solid #94a3b8;
+      background: rgba(15, 23, 42, 0.92); color: #fff; font-weight: 800; font-size: 11px;
+    }
+    #joyZone {
+      position: fixed;
+      bottom: calc(20px + var(--safe-bottom));
+      left: calc(24px + var(--safe-left));
+      width: 110px;
+      height: 110px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.12);
+      border: 2px solid rgba(255,255,255,0.28);
+      touch-action: none;
+      z-index: 30;
+    }
+    #actionPad {
+      position: fixed;
+      bottom: calc(24px + var(--safe-bottom));
+      right: calc(24px + var(--safe-right));
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      z-index: 30;
+    }
+  </style>
+</head>
+<body>
+  <div id="rotateHint" style="display:none;position:fixed;inset:0;background:#0f172a;z-index:999;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:20px;font-weight:800;color:#fde047;">
+    📱🔄<br><br>Поверни телефон горизонтально для игры
+  </div>
+
+  <canvas id="game"></canvas>
+
+  <div class="hud-bar">
+    <div id="locLabel">🧱 Киев: Район</div>
+    <div id="timeHud">☀️ День 1 • 06:00</div>
+    <div>💵 <span id="money">500</span> ₴</div>
+    <div>⛽ <span id="fuelHud">50.0л (100%)</span></div>
+    <div>🌯 <span id="food">80</span>%</div>
+    <div>⚡ <span id="energy">90</span>%</div>
+  </div>
+
+  <div id="msg" class="msg-box">
+    Веди пальцем/мышью по экрану для обзора • ДЕЙСТВИЕ у объектов
+  </div>
+
+  <div id="doorMenu" class="panel-box">
+    <div class="panel-title" id="doorMenuTitle">Выбор входа</div>
+    <div class="panel-grid">
+      <button class="choice-btn" id="enterHouse">🏠 В дом</button>
+      <button class="choice-btn" id="enterGarage">🚗 В гараж</button>
+      <button class="choice-btn" id="closeDoorMenu" style="border-color:#94a3b8;color:#cbd5e1;">✕</button>
+    </div>
+  </div>
+
+  <div id="garageExitMenu" class="panel-box">
+    <div class="panel-title">Выход из гаража</div>
+    <div class="panel-grid">
+      <button class="choice-btn" id="exitGarageWithCar" style="display:none;">🚗 Выехать на машине</button>
+      <button class="choice-btn" id="exitGarageToHouse">🏠 В дом</button>
+      <button class="choice-btn" id="exitGarageToStreet">🧱 На улицу</button>
+      <button class="choice-btn" id="closeGarageExitMenu" style="border-color:#94a3b8;color:#cbd5e1;">✕</button>
+    </div>
+  </div>
+
+  <div id="kioskMenu" class="panel-box">
+    <div class="panel-title" id="kioskMenuTitle">🌯 Ларёк с шаурмой</div>
+    <div class="panel-grid" id="kioskMenuList"></div>
+    <div style="margin-top:8px;text-align:center;">
+      <button class="choice-btn" id="closeKioskMenu" style="border-color:#94a3b8;color:#cbd5e1;padding:6px 14px;">Закрыть</button>
+    </div>
+  </div>
+
+  <div id="carInvMenu" class="panel-box">
+    <div class="panel-title" id="carInvTitle">🎒 Инвентарь машины</div>
+    <div class="panel-grid" id="carInvList"></div>
+    <div style="margin-top:8px;text-align:center;">
+      <button class="choice-btn" id="closeCarInv" style="border-color:#94a3b8;color:#cbd5e1;padding:6px 14px;">Закрыть</button>
+    </div>
+  </div>
+
+  <div id="garageMenu" class="panel-box">
+    <div class="panel-title" id="garageTitle">🛠 Гараж</div>
+    <div class="panel-grid" id="garageList"></div>
+    <div style="margin-top:8px;text-align:center;">
+      <button class="choice-btn" id="closeGarageMenu" style="border-color:#94a3b8;color:#cbd5e1;padding:6px 14px;">Закрыть</button>
+    </div>
+  </div>
+
+  <div id="carControls" class="car-bar">
+    <button class="car-btn" id="btnLights">💡 Свет: OFF</button>
+    <button class="car-btn" id="btnHorn">📢 Сигнал</button>
+    <button class="car-btn" id="btnCarInv">🎒 Авто</button>
+  </div>
+
+  <div id="joyZone">
+    <div id="joyStick" style="position:absolute;top:33px;left:33px;width:40px;height:40px;border-radius:8px;background:rgba(255,255,255,0.72);border:2px solid rgba(15,23,42,0.5);pointer-events:none;"></div>
+  </div>
+
+  <div id="actionPad">
+    <button id="runBtn" style="width:62px;height:62px;border-radius:10px;border:2px solid #86efac;background:rgba(22,163,74,0.9);color:#fff;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
+      🏃<br>БЕГ
+    </button>
+    <button id="punch" style="width:62px;height:62px;border-radius:10px;border:2px solid #fca5a5;background:rgba(239,68,68,0.88);color:#fff;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
+      👊<br>УДАР
+    </button>
+    <button id="act" style="width:72px;height:72px;border-radius:10px;border:2px solid #fef08a;background:rgba(245,158,11,0.94);color:#111;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
+      ✋<br>ДЕЙСТВИЕ
+    </button>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+
+    function initTelegramApp() {
+      if (!tg) return;
+      try {
+        tg.ready();
+        if (typeof tg.expand === 'function') tg.expand();
+        if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
+      } catch (e) {}
+    }
+
+    function requestBestFullscreen() {
+      initTelegramApp();
+      if (tg && typeof tg.requestFullscreen === 'function') {
+        try {
+          const res = tg.requestFullscreen();
+          if (res && typeof res.catch === 'function') res.catch(() => {});
+        } catch (e) {}
+      }
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        try {
+          const r = document.documentElement.requestFullscreen();
+          if (r && typeof r.catch === 'function') r.catch(() => {});
+        } catch (e) {}
+      }
+    }
+
+    initTelegramApp();
+
+    window.addEventListener('error', (e) => {
+      const m = document.getElementById('msg');
+      if (m) {
+        const detail = e && e.message && e.message !== 'Script error.' ? e.message : 'сценария (проверь консоль/скрипты)';
+        m.textContent = 'Ошибка: ' + detail;
+      }
+    });
+
+    document.addEventListener('pointerdown', () => {
+      requestBestFullscreen();
+    }, { once: true });
+
+    const cv = document.getElementById('game');
+    const ctx = cv.getContext('2d');
+    const hint = document.getElementById('rotateHint');
+
+    function resize() {
+      cv.width = window.innerWidth;
+      cv.height = window.innerHeight;
+      hint.style.display = (window.innerHeight > window.innerWidth) ? 'flex' : 'none';
+    }
+    window.addEventListener('resize', resize);
+    if (tg && typeof tg.onEvent === 'function') {
+      tg.onEvent('viewportChanged', resize);
+    }
+    resize();
+
+    const SCALE = 38;
+    const WORLD_MIN = -125;
+    const WORLD_MAX = 125;
+    const INT_MIN = -3.3;
+    const INT_MAX = 3.3;
+
+    const WALK_SPEED = 0.028;
+    const RUN_SPEED = 0.056;
+    const BIKE_SPEED = 0.085;
+    const CAR_STREET_SPEED = 0.19;
+    const CAR_GARAGE_SPEED = 0.09;
+    const RUN_ENERGY_COST_PER_SEC = 7.5;
+
+    const TANK_MAX_LITERS = 50;
+    const CANISTER_MAX_LITERS = 20;
+    const IDLE_BURN_LITERS_PER_SEC = 0.015;
+    const DRIVE_BURN_LITERS_PER_SEC = 0.06;
+
+    const REAL_SECONDS_PER_GAME_DAY = 3 * 60 * 60;
+    let gameDay = 1;
+    let dayProgress = 0.25;
+
+    let money = 500, food = 80, energy = 90;
+    let loc = 'street';
+    let carZone = 'street';
+    let bikeZone = 'garage';
+    let onBike = false;
+    let hasLicense = false;
+    let runHeld = false;
+    let brakeHeld = false;
+    let carCurrentSpeed = 0;
+    let bikeCurrentSpeed = 0;
+    let lastEnergyHudSync = 0;
+
+    // Углы камеры в стиле GTA: camYaw (вокруг вертикали), camPitch (наклон)
+    let camYaw = Math.PI / 4;
+    let camPitch = 0.62;
+    const camDrag = { active: false, pointerId: null, lastX: 0, lastY: 0 };
+
+    let cookStep = 'none';
+    let shiftEarned = 0;
+    let activeKioskIdx = 0;
+    let jobMission = null;
+
+    const p = {
+      x: 0, y: 0,
+      sx: 0, sy: 0,
+      gx: 0, gy: 1.5,
+      hx: 0, hy: 1.5,
+      kx: 0, ky: 1.8,
+      inCar: false, punchTime: 0, carriedCanister: null
+    };
+    const cam = { x: p.x, y: p.y };
+
+    const bike = {
+      x: -2.0, y: -1.2,
+      sx: -2.0, sy: -1.2,
+      gx: -1.8, gy: 1.2,
+      angle: 0.4
+    };
+
+    const carColors = [
+      { name: 'Синий', top: '#3b82f6', left: '#2563eb', right: '#1d4ed8', cabTop: '#bae6fd', cabSide: '#60a5fa' },
+      { name: 'Красный', top: '#ef4444', left: '#dc2626', right: '#b91c1c', cabTop: '#fecaca', cabSide: '#f87171' },
+      { name: 'Белый', top: '#f8fafc', left: '#cbd5e1', right: '#94a3b8', cabTop: '#e0f2fe', cabSide: '#7dd3fc' },
+      { name: 'Графит', top: '#475569', left: '#334155', right: '#1e293b', cabTop: '#cbd5e1', cabSide: '#64748b' }
+    ];
+    let carColorIdx = 0;
+    let rimStyleIdx = 0;
+
+    const car = {
+      x: 1.5, y: 2.5,
+      sx: 1.5, sy: 2.5,
+      gx: -0.8, gy: 0.5,
+      angle: 0,
+      engineOn: false, lightsOn: false, braking: false,
+      turnSignal: null, hornUntil: 0,
+      fuel: TANK_MAX_LITERS, condition: 100,
+      canisterFuel: 0, hasCanister: true,
+      spares: 1, extinguisher: 1, medkit: 1, weapon: null
+    };
+
+    const garageStock = {
+      canisters: [0, 0, 0, 0, 0],
+      spares: 2,
+      medkits: 2,
+      extinguishers: 1
+    };
+
+    const mainHouse = { x: 2.5, y: -2.5, w: 3.2, d: 2.6, h: 46, doorX: 3.5, doorY: 0.4 };
+    const gasStation = { x: -11.5, y: -2.5, w: 2.4, d: 2.0, h: 36 };
+    const kiosks = [
+      { x: -2.5, y: -1.5, w: 1.4, d: 1.4, name: 'Ларёк у двора' },
+      { x: 10.0, y: -6.0, w: 1.4, d: 1.4, name: 'Ларёк на проспекте' },
+      { x: -12.0, y: 9.0, w: 1.4, d: 1.4, name: 'Ларёк у дороги' }
+    ];
+    const buildings = [
+      { x: -5.5, y: -5.5, w: 3.5, d: 2.5, h: 95, top: '#9aa5b4', left: '#64748b', right: '#475569' },
+      { x: 7.0, y: -9.0, w: 4.5, d: 3.5, h: 110, top: '#9aa5b4', left: '#64748b', right: '#475569' },
+      { x: -15.0, y: 5.0, w: 4.0, d: 4.0, h: 85, top: '#9aa5b4', left: '#64748b', right: '#475569' },
+      { x: 12.0, y: 11.0, w: 5.0, d: 3.0, h: 100, top: '#9aa5b4', left: '#64748b', right: '#475569' }
+    ];
+
+    const roads = [
+      { x: WORLD_MIN, y: 4.5, w: WORLD_MAX - WORLD_MIN, d: 3.2, axis: 'x' },
+      { x: -7.5, y: WORLD_MIN, w: 3.2, d: WORLD_MAX - WORLD_MIN, axis: 'y' }
+    ];
+
+    const punchBtn = document.getElementById('punch');
+    const runBtn = document.getElementById('runBtn');
+
+    function getVehicleMode() {
+      if (p.inCar) return 'car';
+      if (onBike) return 'bike';
+      return 'foot';
+    }
+
+    function isOnTransport() {
+      return getVehicleMode() !== 'foot';
+    }
+
+    function syncRunOrEngineButton() {
+      if (p.inCar) {
+        runHeld = false;
+        runBtn.style.transform = 'scale(1)';
+        runBtn.innerHTML = '🔑<br>МОТОР';
+        runBtn.style.borderColor = car.engineOn ? '#86efac' : '#cbd5e1';
+        runBtn.style.background = car.engineOn ? 'rgba(22,163,74,0.94)' : 'rgba(51,65,85,0.92)';
+      } else {
+        runBtn.innerHTML = '🏃<br>БЕГ';
+        runBtn.style.borderColor = '#86efac';
+        runBtn.style.background = runHeld ? 'rgba(21,128,61,0.98)' : 'rgba(22,163,74,0.9)';
+      }
+    }
+
+    function syncActionButtonMode() {
+      if (isOnTransport()) {
+        punchBtn.innerHTML = '🛑<br>ТОРМОЗ';
+        punchBtn.style.borderColor = '#fdba74';
+        punchBtn.style.background = brakeHeld ? 'rgba(194,65,12,0.98)' : 'rgba(234,88,12,0.9)';
+      } else {
+        brakeHeld = false;
+        punchBtn.innerHTML = '👊<br>УДАР';
+        punchBtn.style.borderColor = '#fca5a5';
+        punchBtn.style.background = 'rgba(239,68,68,0.85)';
+      }
+      syncRunOrEngineButton();
+    }
+
+    function isBlockedInZone(zone, nx, ny, pad) {
+      if (zone !== 'street') return false;
+      const obstacles = [
+        { x: mainHouse.x, y: mainHouse.y, w: mainHouse.w, d: mainHouse.d },
+        { x: gasStation.x, y: gasStation.y, w: gasStation.w, d: gasStation.d },
+        ...buildings,
+        ...kiosks
+      ];
+      for (const o of obstacles) {
+        if (
+          nx + pad > o.x &&
+          nx - pad < o.x + o.w &&
+          ny + pad > o.y &&
+          ny - pad < o.y + o.d
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function findFreeSpotInZone(zone, baseX, baseY, pad, minB, maxB) {
+      const clampedX = Math.max(minB, Math.min(maxB, baseX));
+      const clampedY = Math.max(minB, Math.min(maxB, baseY));
+      if (!isBlockedInZone(zone, clampedX, clampedY, pad)) {
+        return { x: clampedX, y: clampedY };
+      }
+
+      const radii = [0.8, 1.4, 2.1, 2.9, 3.8];
+      for (const r of radii) {
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2;
+          const tx = Math.max(minB, Math.min(maxB, clampedX + Math.cos(ang) * r));
+          const ty = Math.max(minB, Math.min(maxB, clampedY + Math.sin(ang) * r));
+          if (!isBlockedInZone(zone, tx, ty, pad)) {
+            return { x: tx, y: ty };
+          }
+        }
+      }
+      return { x: 0.4, y: 1.6 };
+    }
+
+    function syncActiveSceneCoordinates() {
+      const minStreet = WORLD_MIN + 1;
+      const maxStreet = WORLD_MAX - 1;
+
+      if (loc === 'street') {
+        const sCar = findFreeSpotInZone('street', car.sx, car.sy, 0.55, minStreet, maxStreet);
+        car.sx = sCar.x; car.sy = sCar.y;
+
+        const sBike = findFreeSpotInZone('street', bike.sx, bike.sy, 0.3, minStreet, maxStreet);
+        bike.sx = sBike.x; bike.sy = sBike.y;
+
+        const sPlayer = findFreeSpotInZone('street', p.sx, p.sy, 0.25, minStreet, maxStreet);
+        p.sx = sPlayer.x; p.sy = sPlayer.y;
+
+        if (p.inCar && carZone === 'street') {
+          p.sx = car.sx; p.sy = car.sy;
+        } else if (onBike && bikeZone === 'street') {
+          p.sx = bike.sx; p.sy = bike.sy;
+        }
+
+        car.x = car.sx; car.y = car.sy;
+        bike.x = bike.sx; bike.y = bike.sy;
+        p.x = p.sx; p.y = p.sy;
+      } else if (loc === 'garage') {
+        car.gx = Math.max(INT_MIN + 0.6, Math.min(INT_MAX - 0.6, car.gx));
+        car.gy = Math.max(INT_MIN + 0.6, Math.min(INT_MAX - 0.6, car.gy));
+        bike.gx = Math.max(INT_MIN + 0.4, Math.min(INT_MAX - 0.4, bike.gx));
+        bike.gy = Math.max(INT_MIN + 0.4, Math.min(INT_MAX - 0.4, bike.gy));
+        p.gx = Math.max(INT_MIN + 0.3, Math.min(INT_MAX - 0.3, p.gx));
+        p.gy = Math.max(INT_MIN + 0.3, Math.min(INT_MAX - 0.3, p.gy));
+
+        if (p.inCar && carZone === 'garage') {
+          p.gx = car.gx; p.gy = car.gy;
+        } else if (onBike && bikeZone === 'garage') {
+          p.gx = bike.gx; p.gy = bike.gy;
+        }
+
+        car.x = car.gx; car.y = car.gy;
+        bike.x = bike.gx; bike.y = bike.gy;
+        p.x = p.gx; p.y = p.gy;
+      } else if (loc === 'house') {
+        p.hx = Math.max(INT_MIN + 0.3, Math.min(INT_MAX - 0.3, p.hx));
+        p.hy = Math.max(INT_MIN + 0.3, Math.min(INT_MAX - 0.3, p.hy));
+        p.x = p.hx; p.y = p.hy;
+      } else if (loc === 'kiosk') {
+        p.kx = Math.max(INT_MIN + 0.3, Math.min(INT_MAX - 0.3, p.kx));
+        p.ky = Math.max(INT_MIN + 0.3, Math.min(INT_MAX - 0.3, p.ky));
+        p.x = p.kx; p.y = p.ky;
+      }
+    }
+
+    function normalizeState() {
+      if (loc === 'house' || loc === 'kiosk') {
+        p.inCar = false;
+        onBike = false;
+      } else if (loc === 'street') {
+        if (p.inCar && carZone !== 'street') p.inCar = false;
+        if (onBike && bikeZone !== 'street') onBike = false;
+      } else if (loc === 'garage') {
+        if (p.inCar && carZone !== 'garage') p.inCar = false;
+        if (onBike && bikeZone !== 'garage') onBike = false;
+      }
+      syncActiveSceneCoordinates();
+      syncActionButtonMode();
+    }
+
+    function clampLiters(val, maxVal) {
+      const n = Number(val);
+      if (!Number.isFinite(n) || n < 0) return 0;
+      return Math.min(maxVal, n);
+    }
+
+    function formatLiters(liters) {
+      return Number(clampLiters(liters, TANK_MAX_LITERS)).toFixed(1);
+    }
+
+    function getFuelPercent() {
+      return Math.round((clampLiters(car.fuel, TANK_MAX_LITERS) / TANK_MAX_LITERS) * 100);
+    }
+
+    function getPlayerSaveId() {
+      try {
+        const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+        if (tgUser && tgUser.id) {
+          return 'tg_' + String(tgUser.id);
+        }
+      } catch (e) {}
+
+      try {
+        let localId = localStorage.getItem('kyiv_life_ibf_guest_id');
+        if (!localId) {
+          localId = 'guest_' + Math.random().toString(36).slice(2, 12);
+          localStorage.setItem('kyiv_life_ibf_guest_id', localId);
+        }
+        return localId;
+      } catch (e) {
+        return 'guest_default';
+      }
+    }
+
+    const playerId = getPlayerSaveId();
+    const localSaveKey = 'kyiv_life_ibf_save_' + playerId;
+
+    const myId = 'u_' + Math.random().toString(36).slice(2, 8);
+    const others = {};
+    let sb = null;
+    let room = null;
+
+    try {
+      if (window.supabase && typeof window.supabase.createClient === 'function') {
+        sb = window.supabase.createClient(
+          'https://gvpybkrczshklyarfefm.supabase.co',
+          'sb_publishable_RW7VEB0gmSeLSKArTf0qhA_NxGEXvRV'
+        );
+        room = sb.channel('kyiv-yard');
+        room.on('broadcast', { event: 'pos' }, ({ payload }) => {
+          if (!payload || payload.id === myId) return;
+          if (!others[payload.id]) {
+            others[payload.id] = { x: payload.x, y: payload.y, tx: payload.x, ty: payload.y, inCar: payload.inCar, loc: payload.loc || 'street', t: Date.now() };
+          } else {
+            others[payload.id].tx = payload.x;
+            others[payload.id].ty = payload.y;
+            others[payload.id].inCar = payload.inCar;
+            others[payload.id].loc = payload.loc || 'street';
+            others[payload.id].t = Date.now();
+          }
+        }).subscribe();
+
+        setInterval(() => {
+          if (!room) return;
+          room.send({ type: 'broadcast', event: 'pos', payload: { id: myId, x: p.x, y: p.y, inCar: p.inCar, loc } });
+          for (const id in others) if (Date.now() - others[id].t > 5000) delete others[id];
+        }, 100);
+      }
+    } catch (err) {
+      document.getElementById('msg').textContent = 'Офлайн-режим: сеть недоступна';
+    }
+
+    function buildSavePayload() {
+      return {
+        savedAt: Date.now(),
+        gameDay,
+        dayProgress,
+        money,
+        food,
+        energy,
+        loc,
+        carZone,
+        bikeZone,
+        onBike,
+        hasLicense,
+        carColorIdx,
+        rimStyleIdx,
+        camYaw,
+        camPitch,
+        cookStep,
+        shiftEarned,
+        activeKioskIdx,
+        jobMission,
+        player: {
+          x: p.x, y: p.y,
+          sx: p.sx, sy: p.sy,
+          gx: p.gx, gy: p.gy,
+          hx: p.hx, hy: p.hy,
+          kx: p.kx, ky: p.ky,
+          inCar: p.inCar,
+          carriedCanister: p.carriedCanister !== null ? clampLiters(p.carriedCanister, CANISTER_MAX_LITERS) : null
+        },
+        bike: {
+          x: bike.x, y: bike.y,
+          sx: bike.sx, sy: bike.sy,
+          gx: bike.gx, gy: bike.gy,
+          angle: bike.angle
+        },
+        car: {
+          x: car.x, y: car.y,
+          sx: car.sx, sy: car.sy,
+          gx: car.gx, gy: car.gy,
+          angle: car.angle,
+          engineOn: car.engineOn,
+          lightsOn: car.lightsOn,
+          fuel: clampLiters(car.fuel, TANK_MAX_LITERS),
+          condition: car.condition,
+          canisterFuel: clampLiters(car.canisterFuel, CANISTER_MAX_LITERS),
+          hasCanister: car.hasCanister,
+          spares: car.spares,
+          extinguisher: car.extinguisher,
+          medkit: car.medkit,
+          weapon: car.weapon
+        },
+        garageStock: {
+          canisters: garageStock.canisters.map(v => clampLiters(v, CANISTER_MAX_LITERS)),
+          spares: garageStock.spares,
+          medkits: garageStock.medkits,
+          extinguishers: garageStock.extinguishers
+        }
+      };
+    }
+
+    function applySavePayload(data) {
+      if (!data || typeof data !== 'object') return;
+
+      if (typeof data.gameDay === 'number' && data.gameDay >= 1) gameDay = Math.floor(data.gameDay);
+      if (typeof data.dayProgress === 'number' && data.dayProgress >= 0 && data.dayProgress < 1) dayProgress = data.dayProgress;
+
+      if (typeof data.savedAt === 'number' && data.savedAt > 0) {
+        const elapsedSec = Math.max(0, (Date.now() - data.savedAt) / 1000);
+        const totalDaysFloat = (gameDay - 1) + dayProgress + (elapsedSec / REAL_SECONDS_PER_GAME_DAY);
+        gameDay = Math.floor(totalDaysFloat) + 1;
+        dayProgress = totalDaysFloat - Math.floor(totalDaysFloat);
+      }
+
+      if (typeof data.money === 'number') money = data.money;
+      if (typeof data.food === 'number') food = data.food;
+      if (typeof data.energy === 'number') energy = data.energy;
+      if (typeof data.loc === 'string') loc = data.loc;
+
+      if (data.carZone === 'street' || data.carZone === 'garage') {
+        carZone = data.carZone;
+      } else if (typeof data.carInGarage === 'boolean') {
+        carZone = data.carInGarage ? 'garage' : 'street';
+      }
+
+      if (data.bikeZone === 'street' || data.bikeZone === 'garage') {
+        bikeZone = data.bikeZone;
+      } else if (typeof data.bikeInGarage === 'boolean') {
+        bikeZone = data.bikeInGarage ? 'garage' : 'street';
+      }
+
+      if (typeof data.onBike === 'boolean') onBike = data.onBike;
+      if (typeof data.hasLicense === 'boolean') hasLicense = data.hasLicense;
+      if (typeof data.carColorIdx === 'number') carColorIdx = data.carColorIdx;
+      if (typeof data.rimStyleIdx === 'number') rimStyleIdx = data.rimStyleIdx;
+      if (typeof data.camYaw === 'number') camYaw = data.camYaw;
+      if (typeof data.camPitch === 'number') camPitch = Math.max(0.28, Math.min(1.38, data.camPitch));
+      if (typeof data.cookStep === 'string') cookStep = data.cookStep;
+      if (typeof data.shiftEarned === 'number') shiftEarned = data.shiftEarned;
+      if (typeof data.activeKioskIdx === 'number') activeKioskIdx = Math.max(0, Math.min(kiosks.length - 1, data.activeKioskIdx));
+      if (data.jobMission && typeof data.jobMission === 'object') {
+        jobMission = data.jobMission;
+      } else {
+        jobMission = null;
+      }
+
+      if (data.player) {
+        if (typeof data.player.sx === 'number') p.sx = data.player.sx;
+        else if (typeof data.player.x === 'number' && loc === 'street') p.sx = data.player.x;
+        if (typeof data.player.sy === 'number') p.sy = data.player.sy;
+        else if (typeof data.player.y === 'number' && loc === 'street') p.sy = data.player.y;
+
+        if (typeof data.player.gx === 'number') p.gx = data.player.gx;
+        else if (typeof data.player.x === 'number' && loc === 'garage') p.gx = data.player.x;
+        if (typeof data.player.gy === 'number') p.gy = data.player.gy;
+        else if (typeof data.player.y === 'number' && loc === 'garage') p.gy = data.player.y;
+
+        if (typeof data.player.hx === 'number') p.hx = data.player.hx;
+        if (typeof data.player.hy === 'number') p.hy = data.player.hy;
+        if (typeof data.player.kx === 'number') p.kx = data.player.kx;
+        if (typeof data.player.ky === 'number') p.ky = data.player.ky;
+
+        if (typeof data.player.inCar === 'boolean') p.inCar = data.player.inCar;
+        p.carriedCanister = typeof data.player.carriedCanister === 'number'
+          ? clampLiters(data.player.carriedCanister, CANISTER_MAX_LITERS)
+          : null;
+      }
+
+      if (data.bike) {
+        if (typeof data.bike.sx === 'number') bike.sx = data.bike.sx;
+        else if (typeof data.bike.x === 'number' && bikeZone === 'street') bike.sx = data.bike.x;
+        if (typeof data.bike.sy === 'number') bike.sy = data.bike.sy;
+        else if (typeof data.bike.y === 'number' && bikeZone === 'street') bike.sy = data.bike.y;
+
+        if (typeof data.bike.gx === 'number') bike.gx = data.bike.gx;
+        else if (typeof data.bike.x === 'number' && bikeZone === 'garage') bike.gx = data.bike.x;
+        if (typeof data.bike.gy === 'number') bike.gy = data.bike.gy;
+        else if (typeof data.bike.y === 'number' && bikeZone === 'garage') bike.gy = data.bike.y;
+
+        if (typeof data.bike.angle === 'number') bike.angle = data.bike.angle;
+      }
+
+      if (data.car) {
+        if (typeof data.car.sx === 'number') car.sx = data.car.sx;
+        else if (typeof data.car.x === 'number' && carZone === 'street') car.sx = data.car.x;
+        if (typeof data.car.sy === 'number') car.sy = data.car.sy;
+        else if (typeof data.car.y === 'number' && carZone === 'street') car.sy = data.car.y;
+
+        if (typeof data.car.gx === 'number') car.gx = data.car.gx;
+        else if (typeof data.car.x === 'number' && carZone === 'garage') car.gx = data.car.x;
+        if (typeof data.car.gy === 'number') car.gy = data.car.gy;
+        else if (typeof data.car.y === 'number' && carZone === 'garage') car.gy = data.car.y;
+
+        if (typeof data.car.angle === 'number') car.angle = data.car.angle;
+        if (typeof data.car.engineOn === 'boolean') car.engineOn = data.car.engineOn;
+        if (typeof data.car.lightsOn === 'boolean') car.lightsOn = data.car.lightsOn;
+        if (typeof data.car.fuel === 'number') car.fuel = clampLiters(data.car.fuel, TANK_MAX_LITERS);
+        if (typeof data.car.condition === 'number') car.condition = data.car.condition;
+        if (typeof data.car.canisterFuel === 'number') car.canisterFuel = clampLiters(data.car.canisterFuel, CANISTER_MAX_LITERS);
+        if (typeof data.car.hasCanister === 'boolean') car.hasCanister = data.car.hasCanister;
+        if (typeof data.car.spares === 'number') car.spares = data.car.spares;
+        if (typeof data.car.extinguisher === 'number') car.extinguisher = data.car.extinguisher;
+        if (typeof data.car.medkit === 'number') car.medkit = data.car.medkit;
+        car.weapon = data.car.weapon || null;
+      }
+
+      if (data.garageStock) {
+        if (Array.isArray(data.garageStock.canisters)) {
+          garageStock.canisters = data.garageStock.canisters.slice(0, 5).map(v => clampLiters(v, CANISTER_MAX_LITERS));
+          while (garageStock.canisters.length < 5) garageStock.canisters.push(0);
+        }
+        if (typeof data.garageStock.spares === 'number') garageStock.spares = data.garageStock.spares;
+        if (typeof data.garageStock.medkits === 'number') garageStock.medkits = data.garageStock.medkits;
+        if (typeof data.garageStock.extinguishers === 'number') garageStock.extinguishers = data.garageStock.extinguishers;
+      }
+
+      carCurrentSpeed = 0;
+      bikeCurrentSpeed = 0;
+      normalizeState();
+      cam.x = p.x;
+      cam.y = p.y;
+
+      const label = document.getElementById('locLabel');
+      if (loc === 'house') label.textContent = '🏠 Киев: Дом';
+      else if (loc === 'garage') label.textContent = '🚗 Киев: Гараж';
+      else if (loc === 'kiosk') label.textContent = '🌯 Ларёк: Смена';
+      else label.textContent = '🧱 Киев: Район';
+    }
+
+    async function saveGameProgress() {
+      normalizeState();
+      const payload = buildSavePayload();
+      try {
+        localStorage.setItem(localSaveKey, JSON.stringify(payload));
+      } catch (e) {}
+
+      if (sb) {
+        try {
+          await sb.from('player_saves').upsert({
+            player_id: playerId,
+            save_data: payload,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'player_id' });
+        } catch (e) {}
+      }
+    }
+
+    async function loadGameProgress() {
+      let loaded = false;
+      try {
+        const rawLocal = localStorage.getItem(localSaveKey);
+        if (rawLocal) {
+          applySavePayload(JSON.parse(rawLocal));
+          loaded = true;
+        }
+      } catch (e) {}
+
+      if (sb) {
+        try {
+          const { data, error } = await sb
+            .from('player_saves')
+            .select('save_data')
+            .eq('player_id', playerId)
+            .maybeSingle();
+
+          if (!error && data && data.save_data) {
+            applySavePayload(data.save_data);
+            try {
+              localStorage.setItem(localSaveKey, JSON.stringify(data.save_data));
+            } catch (e) {}
+            loaded = true;
+          }
+        } catch (e) {}
+      }
+
+      syncHud();
+      if (loaded) {
+        setMsg('💾 Прогресс загружен');
+      }
+    }
+
+    function getGameClockInfo() {
+      const totalMinutes = Math.floor(dayProgress * 24 * 60) % (24 * 60);
+      const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+      const mm = String(totalMinutes % 60).padStart(2, '0');
+      const hourNum = Math.floor(totalMinutes / 60);
+
+      let icon = '☀️';
+      let period = 'День';
+      let darkness = 0;
+
+      if (hourNum >= 5 && hourNum < 8) {
+        icon = '🌅';
+        period = 'Утро';
+        darkness = 0.14;
+      } else if (hourNum >= 8 && hourNum < 18) {
+        icon = '☀️';
+        period = 'День';
+        darkness = 0;
+      } else if (hourNum >= 18 && hourNum < 21) {
+        icon = '🌇';
+        period = 'Вечер';
+        darkness = 0.24;
+      } else {
+        icon = '🌙';
+        period = 'Ночь';
+        darkness = 0.42;
+      }
+
+      return { text: `${icon} ${period} ${gameDay} • ${hh}:${mm}`, darkness };
+    }
+
+    function setMsg(text) {
+      document.getElementById('msg').textContent = text;
+    }
+
+    function syncHud() {
+      document.getElementById('money').textContent = money;
+      document.getElementById('fuelHud').textContent = `${formatLiters(car.fuel)}л (${getFuelPercent()}%)`;
+      document.getElementById('food').textContent = Math.round(food);
+      document.getElementById('energy').textContent = Math.round(energy);
+      document.getElementById('timeHud').textContent = getGameClockInfo().text;
+
+      const controls = document.getElementById('carControls');
+      controls.style.display = p.inCar ? 'flex' : 'none';
+      document.getElementById('btnLights').textContent = car.lightsOn ? '💡 Свет: ON' : '💡 Свет: OFF';
+      syncActionButtonMode();
+    }
+
+    function playHornSound() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ac = new AudioCtx();
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(340, ac.currentTime);
+        gain.gain.setValueAtTime(0.08, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.28);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + 0.28);
+      } catch (e) {}
+    }
+
+    const joy = { active: false, dx: 0, dy: 0 };
+
+    // 3D -> 2D проекция с учётом camYaw и camPitch
+    function getCamBasis() {
+      const rightX = Math.cos(camYaw);
+      const rightY = Math.sin(camYaw);
+      const fwdX = -Math.sin(camYaw);
+      const fwdY = Math.cos(camYaw);
+      return { rightX, rightY, fwdX, fwdY, sinP: Math.sin(camPitch), cosP: Math.cos(camPitch) };
+    }
+
+    function project3D(x, y, zPx = 0, basis = null) {
+      const b = basis || getCamBasis();
+      const vx = x - cam.x;
+      const vy = y - cam.y;
+      const camRight = vx * b.rightX + vy * b.rightY;
+      const camForward = vx * b.fwdX + vy * b.fwdY;
+      const zWorld = zPx / SCALE;
+      return {
+        sx: cv.width / 2 + camRight * SCALE,
+        sy: cv.height / 2 - (camForward * b.sinP + zWorld * b.cosP) * SCALE,
+        depth: camForward
+      };
+    }
+
+    function iso(x, y, zPx = 0) {
+      const pt = project3D(x, y, zPx);
+      return { sx: pt.sx, sy: pt.sy };
+    }
+
+    function drawVoxelFace(pts, fillColor, strokeColor = 'rgba(15, 23, 42, 0.35)') {
+      ctx.fillStyle = fillColor;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].sx, pts[0].sy);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].sx, pts[i].sy);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    function drawIsoPrism(cx, cy, w, d, h, ang, topC, leftC, rightC) {
+      const c = Math.cos(ang), s = Math.sin(ang);
+      const hw = w / 2, hd = d / 2;
+      const corners = [
+        { lx: -hw, ly: -hd },
+        { lx: hw, ly: -hd },
+        { lx: hw, ly: hd },
+        { lx: -hw, ly: hd }
+      ].map(pt => ({
+        x: cx + pt.lx * c - pt.ly * s,
+        y: cy + pt.lx * s + pt.ly * c
+      }));
+
+      const bot = corners.map(pt => project3D(pt.x, pt.y, 0));
+      const top = corners.map(pt => project3D(pt.x, pt.y, h));
+
+      for (let i = 0; i < 4; i++) {
+        const aBot = bot[i], bBot = bot[(i + 1) % 4];
+        const aTop = top[i], bTop = top[(i + 1) % 4];
+        const cross = (bBot.sx - aBot.sx) * (aTop.sy - aBot.sy) - (bBot.sy - aBot.sy) * (aTop.sx - aBot.sx);
+        if (cross > 0.0001) {
+          drawVoxelFace([aBot, bBot, bTop, aTop], (i % 2 === 0) ? rightC : leftC);
+        }
+      }
+
+      drawVoxelFace(top, topC);
+    }
+
+    function drawBlock(x, y, w, d, h, topC, leftC, rightC, voxelDetail = true) {
+      const cPts = [
+        { x, y },
+        { x: x + w, y },
+        { x: x + w, y: y + d },
+        { x, y: y + d }
+      ];
+      const bot = cPts.map(pt => project3D(pt.x, pt.y, 0));
+      const top = cPts.map(pt => project3D(pt.x, pt.y, h));
+
+      for (let i = 0; i < 4; i++) {
+        const aBot = bot[i], bBot = bot[(i + 1) % 4];
+        const aTop = top[i], bTop = top[(i + 1) % 4];
+        const cross = (bBot.sx - aBot.sx) * (aTop.sy - aBot.sy) - (bBot.sy - aBot.sy) * (aTop.sx - aBot.sx);
+        if (cross > 0.0001) {
+          drawVoxelFace([aBot, bBot, bTop, aTop], (i % 2 === 0) ? rightC : leftC);
+        }
+      }
+
+      drawVoxelFace(top, topC);
+
+      if (voxelDetail && h >= 14 && (w + d) >= 2.2) {
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
+        ctx.lineWidth = 1;
+        const rows = Math.max(1, Math.floor(h / 14));
+        for (let r = 1; r < rows; r++) {
+          const zRow = (r / rows) * h;
+          const rPts = cPts.map(pt => project3D(pt.x, pt.y, zRow));
+          for (let i = 0; i < 4; i++) {
+            const aBot = bot[i], bBot = bot[(i + 1) % 4];
+            const aTop = top[i], bTop = top[(i + 1) % 4];
+            const cross = (bBot.sx - aBot.sx) * (aTop.sy - aBot.sy) - (bBot.sy - aBot.sy) * (aTop.sx - aBot.sx);
+            if (cross > 0.0001) {
+              ctx.beginPath();
+              ctx.moveTo(rPts[i].sx, rPts[i].sy);
+              ctx.lineTo(rPts[(i + 1) % 4].sx, rPts[(i + 1) % 4].sy);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+    }
+
+    function drawTableLabel(x, y, text) {
+      const pos = iso(x, y, 16);
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.strokeText(text, pos.sx, pos.sy - 4);
+      ctx.fillStyle = '#090d16';
+      ctx.fillText(text, pos.sx, pos.sy - 4);
+    }
+
+    function drawCarAt(x, y, ang = 0) {
+      const col = carColors[carColorIdx] || carColors[0];
+      const c = Math.cos(ang), s = Math.sin(ang);
+      const localToWorld = (lx, ly) => ({
+        x: x + lx * c - ly * s,
+        y: y + lx * s + ly * c
+      });
+
+      if (car.lightsOn && car.engineOn) {
+        for (const side of [-0.24, 0.24]) {
+          const f = localToWorld(0.66, side);
+          const tip1 = localToWorld(2.2, side - 0.35);
+          const tip2 = localToWorld(2.2, side + 0.35);
+          const pf = iso(f.x, f.y, 6);
+          const pt1 = iso(tip1.x, tip1.y, 1);
+          const pt2 = iso(tip2.x, tip2.y, 1);
+
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.2)';
+          ctx.beginPath();
+          ctx.moveTo(pf.sx, pf.sy);
+          ctx.lineTo(pt1.sx, pt1.sy);
+          ctx.lineTo(pt2.sx, pt2.sy);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      const wheels = [
+        { lx: 0.36, ly: -0.40 },
+        { lx: 0.36, ly: 0.40 },
+        { lx: -0.36, ly: -0.40 },
+        { lx: -0.36, ly: 0.40 }
+      ];
+      const rimColor = rimStyleIdx === 0 ? '#111827' : '#e2e8f0';
+      for (const w of wheels) {
+        const wp = localToWorld(w.lx, w.ly);
+        drawIsoPrism(wp.x, wp.y, 0.24, 0.16, 8, ang, rimColor, '#090d16', '#1f2937');
+      }
+
+      drawIsoPrism(x, y, 1.28, 0.78, 11, ang, col.top, col.left, col.right);
+
+      const cab = localToWorld(-0.08, 0);
+      drawIsoPrism(cab.x, cab.y, 0.66, 0.66, 18, ang, col.cabTop, col.cabSide, col.left);
+
+      const hl1 = localToWorld(0.66, -0.24);
+      const hl2 = localToWorld(0.66, 0.24);
+      const p1 = iso(hl1.x, hl1.y, 7);
+      const p2 = iso(hl2.x, hl2.y, 7);
+      ctx.fillStyle = car.lightsOn ? '#fef08a' : '#ca8a04';
+      ctx.fillRect(p1.sx - 2.5, p1.sy - 2, 5, 4);
+      ctx.fillRect(p2.sx - 2.5, p2.sy - 2, 5, 4);
+
+      const blinkOn = Math.floor(Date.now() / 260) % 2 === 0;
+      const rearL = localToWorld(-0.66, -0.26);
+      const rearR = localToWorld(-0.66, 0.26);
+      const prL = iso(rearL.x, rearL.y, 7);
+      const prR = iso(rearR.x, rearR.y, 7);
+
+      ctx.fillStyle = car.braking ? '#ff2a2a' : '#7f1d1d';
+      ctx.fillRect(prL.sx - 2.5, prL.sy - 2, 5, 4);
+      ctx.fillRect(prR.sx - 2.5, prR.sy - 2, 5, 4);
+
+      if (blinkOn && car.turnSignal === 'left') {
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(prL.sx - 2.5, prL.sy - 7, 5, 4);
+      }
+      if (blinkOn && car.turnSignal === 'right') {
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(prR.sx - 2.5, prR.sy - 7, 5, 4);
+      }
+
+      if (Date.now() < car.hornUntil) {
+        const topPos = iso(x, y, 28);
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('📢 БИ-БИП!', topPos.sx, topPos.sy - 4);
+      }
+    }
+
+    function drawBikeAt(x, y, ang = 0) {
+      drawIsoPrism(x, y, 0.88, 0.24, 9, ang, '#4ade80', '#16a34a', '#15803d');
+      const topPos = iso(x, y, 15);
+      ctx.fillStyle = '#bbf7d0';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.carriedCanister !== null && onBike ? '🚲+🛢️' : '🚲', topPos.sx, topPos.sy - 4);
+    }
+
+    function drawRoads() {
+      for (const r of roads) {
+        const p1 = iso(r.x, r.y, 4);
+        const p2 = iso(r.x + r.w, r.y, 4);
+        const p3 = iso(r.x + r.w, r.y + r.d, 4);
+        const p4 = iso(r.x, r.y + r.d, 4);
+
+        drawVoxelFace([p1, p2, p3, p4], '#1e293b', 'rgba(148, 163, 184, 0.2)');
+
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.6)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        if (r.axis === 'x') {
+          const midY = r.y + r.d / 2;
+          const a = iso(r.x, midY, 4);
+          const b = iso(r.x + r.w, midY, 4);
+          ctx.moveTo(a.sx, a.sy);
+          ctx.lineTo(b.sx, b.sy);
+        } else {
+          const midX = r.x + r.w / 2;
+          const a = iso(midX, r.y, 4);
+          const b = iso(midX, r.y + r.d, 4);
+          ctx.moveTo(a.sx, a.sy);
+          ctx.lineTo(b.sx, b.sy);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    function drawGroundGrid() {
+      const size = WORLD_MAX - WORLD_MIN;
+      drawBlock(WORLD_MIN, WORLD_MIN, size, size, 4, '#3b6e3c', '#264927', '#1d381e', false);
+
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
+      ctx.lineWidth = 1;
+      for (let i = WORLD_MIN; i <= WORLD_MAX; i += 2) {
+        const a1 = iso(i, WORLD_MIN, 4);
+        const a2 = iso(i, WORLD_MAX, 4);
+        ctx.beginPath(); ctx.moveTo(a1.sx, a1.sy); ctx.lineTo(a2.sx, a2.sy); ctx.stroke();
+
+        const b1 = iso(WORLD_MIN, i, 4);
+        const b2 = iso(WORLD_MAX, i, 4);
+        ctx.beginPath(); ctx.moveTo(b1.sx, b1.sy); ctx.lineTo(b2.sx, b2.sy); ctx.stroke();
+      }
+
+      drawRoads();
+    }
+
+    function moveEntity(ent, stepX, stepY, minB, maxB, pad) {
+      const tx = Math.max(minB, Math.min(maxB, ent.x + stepX));
+      if (!isBlockedInZone(loc, tx, ent.y, pad)) {
+        ent.x = tx;
+      }
+      const ty = Math.max(minB, Math.min(maxB, ent.y + stepY));
+      if (!isBlockedInZone(loc, ent.x, ty, pad)) {
+        ent.y = ty;
+      }
+    }
+
+    function drawPerson(x, y, isMoving, punching, shirtColor, label) {
+      const walk = isMoving ? Math.sin(Date.now() / 110) * 0.08 : 0;
+      drawBlock(x - 0.14, y - 0.08 + walk, 0.12, 0.14, 12, '#2563eb', '#1e3a8a', '#172554', false);
+      drawBlock(x + 0.02, y - 0.08 - walk, 0.12, 0.14, 12, '#2563eb', '#1e3a8a', '#172554', false);
+
+      const pos = iso(x, y, 12);
+      ctx.fillStyle = shirtColor;
+      ctx.fillRect(pos.sx - 7, pos.sy - 14, 14, 14);
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pos.sx - 7, pos.sy - 14, 14, 14);
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(pos.sx - 11, pos.sy - 13 + walk * 20, 4, 11);
+      if (punching) {
+        ctx.fillRect(pos.sx + 7, pos.sy - 14, 12, 4);
+      } else {
+        ctx.fillRect(pos.sx + 7, pos.sy - 13 - walk * 20, 4, 11);
+      }
+
+      ctx.fillStyle = '#fcd34d';
+      ctx.fillRect(pos.sx - 6, pos.sy - 26, 12, 12);
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.strokeRect(pos.sx - 6, pos.sy - 26, 12, 12);
+
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(pos.sx - 6, pos.sy - 26, 12, 4);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(pos.sx - 3, pos.sy - 20, 2, 2);
+      ctx.fillRect(pos.sx + 2, pos.sy - 20, 2, 2);
+
+      const cookBadge = cookStep === 'need_wrap' ? '🥩' : (cookStep === 'ready_serve' ? '🌯' : '');
+      const canBadge = p.carriedCanister !== null ? `🛢️${formatLiters(p.carriedCanister)}л` : '';
+      const badge = `${cookBadge} ${canBadge}`.trim();
+      if (label || badge) {
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${label ? label + ' ' : ''}${badge}`.trim(), pos.sx, pos.sy - 32);
+      }
+    }
+
+    const doorMenu = document.getElementById('doorMenu');
+    const garageExitMenu = document.getElementById('garageExitMenu');
+    const kioskMenu = document.getElementById('kioskMenu');
+    const carInvMenu = document.getElementById('carInvMenu');
+    const garageMenu = document.getElementById('garageMenu');
+    const enterHouseBtn = document.getElementById('enterHouse');
+    const enterGarageBtn = document.getElementById('enterGarage');
+    const exitGarageWithCarBtn = document.getElementById('exitGarageWithCar');
+
+    function closeAllMenus() {
+      doorMenu.style.display = 'none';
+      garageExitMenu.style.display = 'none';
+      kioskMenu.style.display = 'none';
+      carInvMenu.style.display = 'none';
+      garageMenu.style.display = 'none';
+    }
+
+    function startJobMission(type, kioskIdx) {
+      const originK = kiosks[kioskIdx] || kiosks[0];
+      const candidates = [
+        { x: 4.2, y: 5.5, name: 'двору у дороги' },
+        { x: -6.2, y: 1.5, name: 'перекрёстку' },
+        { x: 2.0, y: -6.8, name: 'северному кварталу' },
+        { x: -10.5, y: -6.5, name: 'западной стороне' },
+        { x: 8.5, y: 8.5, name: 'южному району' }
+      ];
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      const spot = findFreeSpotInZone('street', chosen.x, chosen.y, 0.4, WORLD_MIN + 1, WORLD_MAX - 1);
+
+      jobMission = {
+        type,
+        targetX: spot.x,
+        targetY: spot.y,
+        originKioskIdx: kioskIdx,
+        label: chosen.name
+      };
+      closeAllMenus();
+
+      const onCarNow = p.inCar && carZone === 'street';
+      const bonusHint = onCarNow ? ' (на машине оплата выше!)' : ' (на машине будет больше ₴)';
+      if (type === 'delivery') {
+        setMsg(`📦 Взял доставку к «${chosen.name}»${bonusHint}`);
+      } else {
+        setMsg(`🛒 Поехал за товаром для «${originK.name}» -> точка «${chosen.name}»${bonusHint}`);
+      }
+      saveGameProgress();
+    }
+
+    function openKioskMenu(kioskIdx) {
+      activeKioskIdx = kioskIdx;
+      const k = kiosks[kioskIdx] || kiosks[0];
+      const list = document.getElementById('kioskMenuList');
+      document.getElementById('kioskMenuTitle').textContent = `🌯 ${k.name}`;
+      list.innerHTML = '';
+
+      const addBtn = (text, fn) => {
+        const b = document.createElement('button');
+        b.className = 'choice-btn';
+        b.textContent = text;
+        b.onclick = () => { fn(); syncHud(); saveGameProgress(); };
+        list.appendChild(b);
+      };
+
+      addBtn('🌯 Купить шаурму (80 ₴)', () => {
+        if (money >= 80) {
+          money -= 80;
+          food = Math.min(100, food + 30);
+          energy = Math.min(100, energy + 15);
+          closeAllMenus();
+          setMsg('🌯 Купил киевскую шаурму (-80 ₴)! Сытость +30%');
+        } else {
+          setMsg('Не хватает гривен на шаурму (нужно 80 ₴)!');
+        }
+      });
+
+      addBtn('👨‍🍳 Работа в ларьке (смена)', () => {
+        closeAllMenus();
+        setLocation('kiosk');
+      });
+
+      addBtn('📦 Доставка шаурмы', () => {
+        startJobMission('delivery', kioskIdx);
+      });
+
+      addBtn('🛒 Завезти товар в ларёк', () => {
+        startJobMission('supply', kioskIdx);
+      });
+
+      if (jobMission) {
+        addBtn('❌ Отменить рейс', () => {
+          jobMission = null;
+          closeAllMenus();
+          setMsg('Рейс отменён');
+        });
+      }
+
+      kioskMenu.style.display = 'block';
+      setMsg(`Выбери действие у «${k.name}»`);
+    }
+
+    function openDoorMenuForCar() {
+      closeAllMenus();
+      document.getElementById('doorMenuTitle').textContent = 'На машине у гаража';
+      enterHouseBtn.style.display = 'none';
+      enterGarageBtn.style.display = 'inline-block';
+      enterGarageBtn.textContent = '🚗 Заехать в гараж';
+      doorMenu.style.display = 'block';
+      setMsg('Нажми «Заехать в гараж», чтобы загнать авто');
+    }
+
+    function openDoorMenuForBike() {
+      closeAllMenus();
+      document.getElementById('doorMenuTitle').textContent = 'На велике у гаража';
+      enterHouseBtn.style.display = 'none';
+      enterGarageBtn.style.display = 'inline-block';
+      enterGarageBtn.textContent = '🚲 В гараж на велике';
+      doorMenu.style.display = 'block';
+      setMsg('Нажми «В гараж на велике», чтобы заехать в гараж');
+    }
+
+    function openDoorMenuForFoot() {
+      closeAllMenus();
+      document.getElementById('doorMenuTitle').textContent = 'Выбор входа';
+      enterHouseBtn.style.display = 'inline-block';
+      enterGarageBtn.style.display = 'inline-block';
+      enterGarageBtn.textContent = '🚗 В гараж';
+      doorMenu.style.display = 'block';
+      setMsg('Выбери: зайти в дом или в гараж');
+    }
+
+    function openGarageExitMenu() {
+      closeAllMenus();
+      exitGarageWithCarBtn.style.display = carZone === 'garage' ? 'inline-block' : 'none';
+      garageExitMenu.style.display = 'block';
+      setMsg(carZone === 'garage' ? 'Выбери: выехать на машине, перейти в дом или выйти на улицу' : 'Выбери: перейти в дом или выйти на улицу');
+    }
+
+    function renderCarInventory() {
+      const list = document.getElementById('carInvList');
+      document.getElementById('carInvTitle').textContent =
+        `🎒 Авто (Бак: ${formatLiters(car.fuel)}/${TANK_MAX_LITERS}л • ${getFuelPercent()}% | Сост: ${Math.round(car.condition)}% | Права: ${hasLicense ? 'есть' : 'нет'})`;
+      list.innerHTML = '';
+
+      const addBtn = (text, fn) => {
+        const b = document.createElement('button');
+        b.className = 'choice-btn';
+        b.textContent = text;
+        b.onclick = () => { fn(); renderCarInventory(); syncHud(); saveGameProgress(); };
+        list.appendChild(b);
+      };
+
+      if (car.hasCanister) {
+        addBtn(`🛢️ Канистра (${formatLiters(car.canisterFuel)}/${CANISTER_MAX_LITERS}л) -> В бак`, () => {
+          if (car.canisterFuel <= 0.05) return setMsg('Канистра в авто пустая!');
+          const freeSpace = TANK_MAX_LITERS - car.fuel;
+          if (freeSpace <= 0.05) return setMsg('Бак уже полный (50.0 л)!');
+          const take = Math.min(freeSpace, car.canisterFuel);
+          car.fuel = clampLiters(car.fuel + take, TANK_MAX_LITERS);
+          car.canisterFuel = clampLiters(car.canisterFuel - take, CANISTER_MAX_LITERS);
+          setMsg(`Залито +${formatLiters(take)}л в бак (50л)`);
+        });
+        addBtn('🤲 Взять канистру с собой', () => {
+          if (p.carriedCanister !== null) return setMsg('Ты уже несёшь канистру!');
+          p.carriedCanister = clampLiters(car.canisterFuel, CANISTER_MAX_LITERS);
+          car.hasCanister = false;
+          car.canisterFuel = 0;
+          setMsg('Взял канистру (20л) из авто с собой');
+        });
+      } else if (p.carriedCanister !== null) {
+        addBtn(`📥 Положить канистру (${formatLiters(p.carriedCanister)}/${CANISTER_MAX_LITERS}л) в авто`, () => {
+          car.hasCanister = true;
+          car.canisterFuel = clampLiters(p.carriedCanister, CANISTER_MAX_LITERS);
+          p.carriedCanister = null;
+          setMsg('Положил канистру в машину');
+        });
+      }
+
+      addBtn(`🛞 Запаска (${car.spares})`, () => {
+        if (car.spares <= 0) return setMsg('Запасок в авто не осталось');
+        car.spares -= 1;
+        car.condition = Math.min(100, car.condition + 35);
+        setMsg('Поставил запаску (+35% состояния)');
+      });
+
+      addBtn(`🧯 Огнетушитель (${car.extinguisher})`, () => {
+        if (car.extinguisher <= 0) return setMsg('Огнетушителя нет');
+        car.extinguisher -= 1;
+        setMsg('Огнетушитель готов к тушению возгорания');
+      });
+
+      addBtn(`🩹 Аптечка (${car.medkit})`, () => {
+        if (car.medkit <= 0) return setMsg('Аптечек нет');
+        car.medkit -= 1;
+        energy = Math.min(100, energy + 35);
+        setMsg('Использовал аптечку (+35% энергии)');
+      });
+
+      addBtn(`🔫 Оружие: ${car.weapon || 'нет'}`, () => {
+        setMsg(car.weapon ? `В багажнике: ${car.weapon}` : 'В багажнике пока пусто (заготовка)');
+      });
+    }
+
+    function openCarInventory() {
+      closeAllMenus();
+      renderCarInventory();
+      carInvMenu.style.display = 'block';
+    }
+
+    function renderGarageMenu() {
+      const list = document.getElementById('garageList');
+      const fullCount = garageStock.canisters.filter(v => v > 0.05).length;
+      document.getElementById('garageTitle').textContent =
+        `🛠 Гараж | Канистр 20л: 5 (с топливом: ${fullCount}) | Запасок: ${garageStock.spares} | Бак: ${formatLiters(car.fuel)}л`;
+      list.innerHTML = '';
+
+      const addBtn = (text, fn) => {
+        const b = document.createElement('button');
+        b.className = 'choice-btn';
+        b.textContent = text;
+        b.onclick = () => { fn(); renderGarageMenu(); syncHud(); saveGameProgress(); };
+        list.appendChild(b);
+      };
+
+      addBtn('🤲 Взять канистру (20л) из гаража', () => {
+        if (p.carriedCanister !== null) return setMsg('Ты уже несёшь канистру!');
+        const idx = garageStock.canisters.findIndex(v => v > 0.05);
+        const pickIdx = idx >= 0 ? idx : 0;
+        p.carriedCanister = clampLiters(garageStock.canisters[pickIdx], CANISTER_MAX_LITERS);
+        garageStock.canisters[pickIdx] = 0;
+        setMsg(`Взял канистру (${formatLiters(p.carriedCanister)}/${CANISTER_MAX_LITERS}л) из гаража`);
+      });
+
+      if (p.carriedCanister !== null) {
+        addBtn(`📥 Оставить канистру (${formatLiters(p.carriedCanister)}/${CANISTER_MAX_LITERS}л) в гараже`, () => {
+          const emptyIdx = garageStock.canisters.findIndex(v => v <= 0.05);
+          const putIdx = emptyIdx >= 0 ? emptyIdx : 0;
+          garageStock.canisters[putIdx] = clampLiters(Math.max(garageStock.canisters[putIdx], p.carriedCanister), CANISTER_MAX_LITERS);
+          p.carriedCanister = null;
+          setMsg('Оставил канистру (20л) в гараже');
+        });
+      }
+
+      addBtn('🔧 Ключи: ремонт и подкачка', () => {
+        car.condition = 100;
+        setMsg('Подкачал колёса и подремонтировал авто (100%)');
+      });
+
+      addBtn(`🎨 Цвет: ${carColors[carColorIdx].name}`, () => {
+        carColorIdx = (carColorIdx + 1) % carColors.length;
+        setMsg(`Перекрасил машину: ${carColors[carColorIdx].name}`);
+      });
+
+      addBtn(`⚙ Диски: ${rimStyleIdx === 0 ? 'Чёрные' : 'Хром'}`, () => {
+        rimStyleIdx = (rimStyleIdx + 1) % 2;
+        setMsg('Сменил диски на полке гаража');
+      });
+
+      addBtn(`🛞 Забрать запаску (${garageStock.spares})`, () => {
+        if (garageStock.spares <= 0) return setMsg('На полке нет запасок');
+        garageStock.spares -= 1;
+        car.spares += 1;
+        setMsg('Забрал запаску в машину');
+      });
+
+      addBtn(`🩹 Взять аптечку (${garageStock.medkits})`, () => {
+        if (garageStock.medkits <= 0) return setMsg('Аптечек на полке нет');
+        garageStock.medkits -= 1;
+        car.medkit += 1;
+        setMsg('Переложил аптечку в авто');
+      });
+
+      if (bikeZone === 'garage' && !onBike) {
+        addBtn('🚲 Сесть на велик в гараже', () => {
+          p.inCar = false;
+          onBike = true;
+          bikeCurrentSpeed = 0;
+          p.gx = bike.gx;
+          p.gy = bike.gy;
+          p.x = p.gx;
+          p.y = p.gy;
+          closeAllMenus();
+          setMsg('🚲 Сел на велик в гараже! Можно кататься по гаражу или выехать');
+        });
+      }
+    }
+
+    function openGarageMenu() {
+      closeAllMenus();
+      renderGarageMenu();
+      garageMenu.style.display = 'block';
+    }
+
+    function setLocation(nextLoc, options = {}) {
+      const prevLoc = loc;
+      const withCar = Boolean(options.withCar);
+
+      if (prevLoc === 'street') {
+        p.sx = p.x; p.sy = p.y;
+        if (carZone === 'street') { car.sx = car.x; car.sy = car.y; }
+        if (bikeZone === 'street') { bike.sx = bike.x; bike.sy = bike.y; }
+      } else if (prevLoc === 'garage') {
+        p.gx = p.x; p.gy = p.y;
+        if (carZone === 'garage') { car.gx = car.x; car.gy = car.y; }
+        if (bikeZone === 'garage') { bike.gx = bike.x; bike.gy = bike.y; }
+      } else if (prevLoc === 'house') {
+        p.hx = p.x; p.hy = p.y;
+      } else if (prevLoc === 'kiosk') {
+        p.kx = p.x; p.ky = p.y;
+      }
+
+      loc = nextLoc;
+      carCurrentSpeed = 0;
+      bikeCurrentSpeed = 0;
+      brakeHeld = false;
+      closeAllMenus();
+      const label = document.getElementById('locLabel');
+
+      if (loc === 'house') {
+        p.inCar = false;
+        onBike = false;
+        p.hx = 0; p.hy = 1.5;
+        label.textContent = '🏠 Киев: Дом';
+        setMsg('Ты в доме. Подойди к выходу и жми ДЕЙСТВИЕ');
+      } else if (loc === 'kiosk') {
+        p.inCar = false;
+        onBike = false;
+        p.kx = 0; p.ky = 1.8;
+        cookStep = 'none';
+        shiftEarned = 0;
+        label.textContent = '🌯 Ларёк: Смена';
+        setMsg('Смена началась: возьми 🥩 ПРОДУКТЫ -> неси на 🌯 СТОЛ СБОРКИ -> отдай на 🛎 ВЫДАЧУ');
+      } else if (loc === 'garage') {
+        if (prevLoc === 'street' && p.inCar && carZone === 'street') {
+          carZone = 'garage';
+          onBike = false;
+          car.gx = -0.8;
+          car.gy = 0.5;
+          car.angle = 0;
+          p.gx = car.gx;
+          p.gy = car.gy;
+          setMsg('🚗 Заехал в гараж на машине! Нажми ДЕЙСТВИЕ, чтобы выйти из авто');
+        } else if (prevLoc === 'street' && onBike && bikeZone === 'street') {
+          bikeZone = 'garage';
+          p.inCar = false;
+          bike.gx = -1.8;
+          bike.gy = 1.2;
+          p.gx = bike.gx;
+          p.gy = bike.gy;
+          setMsg('🚲 Заехал в гараж на велике! Нажми ДЕЙСТВИЕ, чтобы слезть');
+        } else {
+          p.inCar = false;
+          onBike = false;
+          p.gx = 0; p.gy = 1.5;
+          setMsg('Ты в гараже. Подойди к полке 🛠, машине, велику или выходу');
+        }
+        label.textContent = '🚗 Киев: Гараж';
+      } else {
+        const shouldDriveOut = withCar || (prevLoc === 'garage' && p.inCar && carZone === 'garage');
+        if (shouldDriveOut) {
+          carZone = 'street';
+          onBike = false;
+          const spot = findFreeSpotInZone('street', mainHouse.doorX, mainHouse.doorY + 1.4, 0.55, WORLD_MIN + 1, WORLD_MAX - 1);
+          car.sx = spot.x;
+          car.sy = spot.y;
+          p.sx = car.sx;
+          p.sy = car.sy;
+          p.inCar = true;
+          setMsg('🚗 Выехал из гаража на машине!');
+        } else if (prevLoc === 'garage' && onBike && bikeZone === 'garage') {
+          bikeZone = 'street';
+          p.inCar = false;
+          const spot = findFreeSpotInZone('street', mainHouse.doorX - 1.0, mainHouse.doorY + 1.2, 0.3, WORLD_MIN + 1, WORLD_MAX - 1);
+          bike.sx = spot.x;
+          bike.sy = spot.y;
+          p.sx = bike.sx;
+          p.sy = bike.sy;
+          onBike = true;
+          setMsg('🚲 Выехал из гаража на велике!');
+        } else {
+          p.inCar = false;
+          onBike = false;
+          const k = kiosks[activeKioskIdx] || kiosks[0];
+          const baseX = prevLoc === 'kiosk' ? k.x + k.w / 2 : mainHouse.doorX;
+          const baseY = prevLoc === 'kiosk' ? k.y + k.d + 0.8 : mainHouse.doorY + 1.1;
+          const spot = findFreeSpotInZone('street', baseX, baseY, 0.25, WORLD_MIN + 1, WORLD_MAX - 1);
+          p.sx = spot.x;
+          p.sy = spot.y;
+          if (prevLoc === 'kiosk' && shiftEarned > 0) {
+            setMsg(`Вышел из ларька. За смену заработано +${shiftEarned} ₴`);
+          } else {
+            setMsg('Вышел на улицу');
+          }
+        }
+        cookStep = 'none';
+        shiftEarned = 0;
+        label.textContent = '🧱 Киев: Район';
+      }
+
+      normalizeState();
+      syncHud();
+      saveGameProgress();
+    }
+
+    enterHouseBtn.onclick = () => setLocation('house');
+    enterGarageBtn.onclick = () => setLocation('garage');
+    exitGarageWithCarBtn.onclick = () => setLocation('street', { withCar: true });
+    document.getElementById('exitGarageToHouse').onclick = () => setLocation('house');
+    document.getElementById('exitGarageToStreet').onclick = () => setLocation('street', { withCar: false });
+    document.getElementById('closeDoorMenu').onclick = closeAllMenus;
+    document.getElementById('closeGarageExitMenu').onclick = closeAllMenus;
+    document.getElementById('closeKioskMenu').onclick = closeAllMenus;
+    document.getElementById('closeCarInv').onclick = closeAllMenus;
+    document.getElementById('closeGarageMenu').onclick = closeAllMenus;
+
+    function toggleCarEngine() {
+      if (car.fuel <= 0.02 && !car.engineOn) {
+        return setMsg('Бак пуст (0.0л)! Заправься на АЗС или залей из 20л канистры');
+      }
+      car.engineOn = !car.engineOn;
+      if (!car.engineOn) carCurrentSpeed = 0;
+      setMsg(car.engineOn ? '🔑 Мотор заведён!' : '🔑 Мотор заглушён');
+      syncHud();
+      saveGameProgress();
+    }
+
+    document.getElementById('btnLights').onclick = () => {
+      car.lightsOn = !car.lightsOn;
+      setMsg(car.lightsOn ? '💡 Фары включены' : '💡 Фары выключены');
+      saveGameProgress();
+    };
+
+    document.getElementById('btnHorn').onclick = () => {
+      car.hornUntil = Date.now() + 450;
+      playHornSound();
+      setMsg('📢 Сигнал!');
+    };
+
+    document.getElementById('btnCarInv').onclick = openCarInventory;
+
+    const setRunState = (active) => {
+      if (p.inCar) {
+        runHeld = false;
+        syncRunOrEngineButton();
+        return;
+      }
+      runHeld = active;
+      runBtn.style.transform = active ? 'scale(0.94)' : 'scale(1)';
+      runBtn.style.background = active ? 'rgba(21,128,61,0.98)' : 'rgba(22,163,74,0.9)';
+    };
+
+    runBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      requestBestFullscreen();
+      if (p.inCar) {
+        toggleCarEngine();
+        return;
+      }
+      setRunState(true);
+    });
+    runBtn.addEventListener('pointerup', () => setRunState(false));
+    runBtn.addEventListener('pointercancel', () => setRunState(false));
+    runBtn.addEventListener('pointerleave', () => setRunState(false));
+
+    // Вращение камеры свайпом/мышью по холсту
+    cv.addEventListener('pointerdown', (e) => {
+      requestBestFullscreen();
+      if (camDrag.active) return;
+      camDrag.active = true;
+      camDrag.pointerId = e.pointerId;
+      camDrag.lastX = e.clientX;
+      camDrag.lastY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!camDrag.active || e.pointerId !== camDrag.pointerId) return;
+      const dx = e.clientX - camDrag.lastX;
+      const dy = e.clientY - camDrag.lastY;
+      camDrag.lastX = e.clientX;
+      camDrag.lastY = e.clientY;
+      camYaw -= dx * 0.008;
+      camPitch = Math.max(0.28, Math.min(1.38, camPitch + dy * 0.006));
+    });
+
+    const endCamDrag = (e) => {
+      if (!camDrag.active) return;
+      if (!e || e.pointerId === camDrag.pointerId) {
+        camDrag.active = false;
+        camDrag.pointerId = null;
+      }
+    };
+    window.addEventListener('pointerup', endCamDrag);
+    window.addEventListener('pointercancel', endCamDrag);
+
+    const jZone = document.getElementById('joyZone');
+    const jStick = document.getElementById('joyStick');
+
+    function handleJoy(e) {
+      e.preventDefault();
+      requestBestFullscreen();
+      const t = e.touches ? e.touches[0] : e;
+      const rect = jZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let vx = t.clientX - cx;
+      let vy = t.clientY - cy;
+      const maxR = 36;
+      const dist = Math.hypot(vx, vy);
+      if (dist > maxR) { vx = (vx / dist) * maxR; vy = (vy / dist) * maxR; }
+      jStick.style.transform = `translate(${vx}px, ${vy}px)`;
+      joy.dx = vx / maxR;
+      joy.dy = vy / maxR;
+    }
+
+    jZone.ontouchstart = (e) => { joy.active = true; handleJoy(e); };
+    jZone.ontouchmove = (e) => { if (joy.active) handleJoy(e); };
+    jZone.ontouchend = () => { joy.active = false; joy.dx = 0; joy.dy = 0; jStick.style.transform = 'translate(0px, 0px)'; };
+
+    function setBrakeState(active) {
+      brakeHeld = active && isOnTransport();
+      syncActionButtonMode();
+    }
+
+    punchBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      requestBestFullscreen();
+      if (isOnTransport()) {
+        setBrakeState(true);
+        return;
+      }
+      if (loc !== 'street') return;
+      p.punchTime = Date.now() + 220;
+      setMsg('👊 Блочный хук справа!');
+    });
+
+    const releasePunchOrBrake = () => {
+      if (brakeHeld) setBrakeState(false);
+    };
+    punchBtn.addEventListener('pointerup', releasePunchOrBrake);
+    punchBtn.addEventListener('pointercancel', releasePunchOrBrake);
+    punchBtn.addEventListener('pointerleave', releasePunchOrBrake);
+
+    document.getElementById('act').onclick = () => {
+      requestBestFullscreen();
+      const mode = getVehicleMode();
+
+      if (loc === 'house') {
+        if (Math.hypot(p.x - 0, p.y - 3.2) < 1.8) setLocation('street');
+        else setMsg('Подойди к выходу внизу комнаты');
+        return;
+      }
+
+      if (loc === 'kiosk') {
+        if (Math.hypot(p.x - 0, p.y - 3.2) < 1.8) {
+          setLocation('street');
+          return;
+        }
+        if (Math.hypot(p.x - (-2.0), p.y - (-1.6)) < 1.8) {
+          if (cookStep === 'none') {
+            cookStep = 'need_wrap';
+            setMsg('🥩 Взял продукты! Неси на 🌯 СТОЛ СБОРКИ');
+          } else {
+            setMsg('Сначала дособери текущую шаурму на столе и отдай на выдачу');
+          }
+          return;
+        }
+        if (Math.hypot(p.x - 0.0, p.y - (-1.6)) < 1.8) {
+          if (cookStep === 'need_wrap') {
+            cookStep = 'ready_serve';
+            setMsg('🌯 Собрал шаурму! Неси на 🛎 ВЫДАЧУ');
+          } else if (cookStep === 'none') {
+            setMsg('Сначала возьми 🥩 ПРОДУКТЫ слева');
+          } else {
+            setMsg('Шаурма уже собрана — неси на 🛎 ВЫДАЧУ');
+          }
+          return;
+        }
+        if (Math.hypot(p.x - 2.2, p.y - (-1.6)) < 1.8) {
+          if (cookStep === 'ready_serve') {
+            const pay = 65;
+            money += pay;
+            shiftEarned += pay;
+            energy = Math.max(0, energy - 4);
+            cookStep = 'none';
+            setMsg(`🛎 Заказ выдан! +${pay} ₴ (за смену: +${shiftEarned} ₴)`);
+            syncHud();
+            saveGameProgress();
+          } else {
+            setMsg('Сначала возьми продукты -> собери шаурму на столе');
+          }
+          return;
+        }
+        setMsg('Подойди к 🥩 ПРОДУКТАМ, 🌯 СТОЛУ СБОРКИ, 🛎 ВЫДАЧЕ или 🚪 ВЫХОДУ');
+        return;
+      }
+
+      if (loc === 'garage') {
+        if (mode === 'car' && carZone === 'garage') {
+          if (Math.hypot(p.x - 0, p.y - 3.2) < 2.2) {
+            setLocation('street', { withCar: true });
+            return;
+          }
+          p.inCar = false;
+          car.engineOn = false;
+          carCurrentSpeed = 0;
+          brakeHeld = false;
+          car.gx = car.x; car.gy = car.y;
+          p.gx = Math.max(INT_MIN + 0.3, Math.min(INT_MAX - 0.3, car.gx - 0.9));
+          p.gy = car.gy;
+          p.x = p.gx; p.y = p.gy;
+          setMsg('Вышел из машины в гараже. Машина осталась в гараже');
+          syncHud();
+          saveGameProgress();
+          return;
+        }
+        if (mode === 'bike' && bikeZone === 'garage') {
+          if (Math.hypot(p.x - 0, p.y - 3.2) < 2.0) {
+            setLocation('street');
+            return;
+          }
+          onBike = false;
+          bikeCurrentSpeed = 0;
+          brakeHeld = false;
+          bike.gx = bike.x; bike.gy = bike.y;
+          p.gx = Math.max(INT_MIN + 0.3, Math.min(INT_MAX - 0.3, bike.gx - 0.7));
+          p.gy = bike.gy;
+          p.x = p.gx; p.y = p.gy;
+          setMsg('Слез с велосипеда в гараже');
+          syncActionButtonMode();
+          saveGameProgress();
+          return;
+        }
+        if (Math.hypot(p.x - 0, p.y - 3.2) < 2.0) {
+          openGarageExitMenu();
+        } else if (Math.hypot(p.x - 2.5, p.y - (-1.5)) < 2.2) {
+          openGarageMenu();
+        } else if (carZone === 'garage' && Math.hypot(p.x - car.gx, p.y - car.gy) < 2.2) {
+          p.inCar = true;
+          onBike = false;
+          carCurrentSpeed = 0;
+          p.gx = car.gx; p.gy = car.gy;
+          p.x = p.gx; p.y = p.gy;
+          setMsg('🚗 Сел в машину в гараже! Нажми МОТОР или выезжай');
+          syncHud();
+          saveGameProgress();
+        } else if (bikeZone === 'garage' && Math.hypot(p.x - bike.gx, p.y - bike.gy) < 2.0) {
+          onBike = true;
+          p.inCar = false;
+          bikeCurrentSpeed = 0;
+          p.gx = bike.gx; p.gy = bike.gy;
+          p.x = p.gx; p.y = p.gy;
+          setMsg('🚲 Сел на велик в гараже');
+          syncActionButtonMode();
+          saveGameProgress();
+        } else {
+          setMsg('Подойди к полке 🛠, машине, велику или выходу');
+        }
+        return;
+      }
+
+      const dDoor = Math.hypot(p.x - mainHouse.doorX, p.y - mainHouse.doorY);
+      const dCar = carZone === 'street' ? Math.hypot(p.x - car.sx, p.y - car.sy) : Infinity;
+      const dBike = bikeZone === 'street' ? Math.hypot(p.x - bike.sx, p.y - bike.sy) : Infinity;
+      const dGas = Math.hypot(p.x - (gasStation.x + gasStation.w / 2), p.y - (gasStation.y + gasStation.d / 2));
+      const nearKioskIdx = kiosks.findIndex(k => Math.hypot(p.x - (k.x + k.w / 2), p.y - (k.y + k.d / 2)) < 2.0);
+      const dMission = jobMission ? Math.hypot(p.x - jobMission.targetX, p.y - jobMission.targetY) : Infinity;
+
+      if (jobMission && dMission < 2.2) {
+        const onCarNow = p.inCar && carZone === 'street';
+        const basePay = jobMission.type === 'delivery' ? 110 : 130;
+        const carBonus = onCarNow ? (jobMission.type === 'delivery' ? 75 : 95) : 0;
+        const totalPay = basePay + carBonus;
+        money += totalPay;
+        if (!onCarNow) energy = Math.max(0, energy - 6);
+        const kindText = jobMission.type === 'delivery' ? 'Доставка выполнена' : 'Товар закуплен';
+        jobMission = null;
+        setMsg(
+          onCarNow
+            ? `🚗 ${kindText} на машине! +${totalPay} ₴ (вкл. бонус +${carBonus} ₴)`
+            : `✅ ${kindText}! +${totalPay} ₴`
+        );
+        syncHud();
+        saveGameProgress();
+        return;
+      }
+
+      if (mode === 'car' && dDoor < 2.3) {
+        openDoorMenuForCar();
+      } else if (mode === 'bike' && dDoor < 2.1) {
+        openDoorMenuForBike();
+      } else if (mode === 'car') {
+        p.inCar = false;
+        carCurrentSpeed = 0;
+        brakeHeld = false;
+        car.sx = car.x; car.sy = car.y;
+        const spot = findFreeSpotInZone('street', car.sx - 0.9, car.sy, 0.25, WORLD_MIN + 1, WORLD_MAX - 1);
+        p.sx = spot.x; p.sy = spot.y;
+        p.x = p.sx; p.y = p.sy;
+        setMsg('Вышел из машины во дворе');
+        syncHud();
+        saveGameProgress();
+      } else if (mode === 'bike') {
+        onBike = false;
+        bikeCurrentSpeed = 0;
+        brakeHeld = false;
+        bike.sx = bike.x; bike.sy = bike.y;
+        const spot = findFreeSpotInZone('street', bike.sx - 0.7, bike.sy, 0.25, WORLD_MIN + 1, WORLD_MAX - 1);
+        p.sx = spot.x; p.sy = spot.y;
+        p.x = p.sx; p.y = p.sy;
+        setMsg('Слез с велосипеда');
+        syncActionButtonMode();
+        saveGameProgress();
+      } else if (carZone === 'street' && dCar < 2.4) {
+        const spot = findFreeSpotInZone('street', car.sx, car.sy, 0.55, WORLD_MIN + 1, WORLD_MAX - 1);
+        car.sx = spot.x; car.sy = spot.y;
+        car.x = car.sx; car.y = car.sy;
+        p.inCar = true;
+        onBike = false;
+        carCurrentSpeed = 0;
+        p.sx = car.sx; p.sy = car.sy;
+        p.x = p.sx; p.y = p.sy;
+        setMsg(hasLicense ? '🚗 За рулём! Жми МОТОР для запуска' : '🚗 За рулём (прав нет — риск при проверке полицией)');
+        syncHud();
+        saveGameProgress();
+      } else if (dGas < 2.3) {
+        if (p.carriedCanister !== null) {
+          const missingCan = CANISTER_MAX_LITERS - p.carriedCanister;
+          if (missingCan <= 0.05) {
+            setMsg('Канистра в руках уже полная (20.0л)!');
+          } else {
+            const cost = Math.max(10, Math.round((missingCan / CANISTER_MAX_LITERS) * 60));
+            if (money >= cost) {
+              money -= cost;
+              const added = missingCan;
+              p.carriedCanister = CANISTER_MAX_LITERS;
+              setMsg(`⛽ Заправил канистру (+${formatLiters(added)}л до 20.0л, -${cost} ₴)`);
+            } else {
+              setMsg(`Нужно ${cost} ₴ на заправку канистры (20л)`);
+            }
+          }
+        } else {
+          const missingTank = TANK_MAX_LITERS - car.fuel;
+          if (missingTank <= 0.05 && (!car.hasCanister || car.canisterFuel >= CANISTER_MAX_LITERS - 0.05)) {
+            setMsg('Бак (50.0л) и канистра уже полные!');
+          } else {
+            const tankCost = missingTank > 0.05 ? Math.max(15, Math.round((missingTank / TANK_MAX_LITERS) * 100)) : 0;
+            const missingCan = car.hasCanister ? Math.max(0, CANISTER_MAX_LITERS - car.canisterFuel) : 0;
+            const canCost = missingCan > 0.05 ? Math.max(10, Math.round((missingCan / CANISTER_MAX_LITERS) * 60)) : 0;
+            const totalCost = tankCost + canCost;
+
+            if (money >= totalCost) {
+              money -= totalCost;
+              car.fuel = TANK_MAX_LITERS;
+              if (car.hasCanister) car.canisterFuel = CANISTER_MAX_LITERS;
+              setMsg(`⛽ Бак заправлен до ${TANK_MAX_LITERS}.0л${car.hasCanister ? ' + канистра 20.0л' : ''} (-${totalCost} ₴)`);
+            } else {
+              setMsg(`Нужно ${totalCost} ₴ на заправку`);
+            }
+          }
+        }
+        syncHud();
+        saveGameProgress();
+      } else if (dDoor < 1.8) {
+        openDoorMenuForFoot();
+      } else if (bikeZone === 'street' && dBike < 1.8) {
+        onBike = true;
+        p.inCar = false;
+        bikeCurrentSpeed = 0;
+        p.sx = bike.sx; p.sy = bike.sy;
+        p.x = p.sx; p.y = p.sy;
+        setMsg('🚲 Сел на велик! Без бензина и прав');
+        syncActionButtonMode();
+        saveGameProgress();
+      } else if (nearKioskIdx >= 0) {
+        openKioskMenu(nearKioskIdx);
+      } else {
+        setMsg('Подойди к двери дома, АЗС ⛽, ларьку 🌯 или авто 🚗');
+      }
+    };
+
+    let lastFuelTick = Date.now();
+
+    function loop() {
+      const now = Date.now();
+      const dtSec = Math.min(2, (now - lastFuelTick) / 1000);
+      lastFuelTick = now;
+
+      dayProgress += dtSec / REAL_SECONDS_PER_GAME_DAY;
+      if (dayProgress >= 1) {
+        const extraDays = Math.floor(dayProgress);
+        gameDay += extraDays;
+        dayProgress -= extraDays;
+      }
+      document.getElementById('timeHud').textContent = getGameClockInfo().text;
+
+      // Движение привязано к текущему повороту камеры camYaw
+      const basis = getCamBasis();
+      const worldDx = (joy.dx * basis.rightX - joy.dy * basis.fwdX) * 1.4;
+      const worldDy = (joy.dx * basis.rightY - joy.dy * basis.fwdY) * 1.4;
+      const mag = Math.hypot(worldDx, worldDy);
+
+      const minB = loc === 'street' ? WORLD_MIN + 1 : INT_MIN;
+      const maxB = loc === 'street' ? WORLD_MAX - 1 : INT_MAX;
+
+      if (loc === 'street' && car.engineOn && carZone === 'street') {
+        const isDriving = p.inCar && mag > 0.05 && !brakeHeld;
+        const burnRate = isDriving ? DRIVE_BURN_LITERS_PER_SEC : IDLE_BURN_LITERS_PER_SEC;
+        car.fuel = Math.max(0, car.fuel - burnRate * dtSec);
+        if (car.fuel <= 0.001) {
+          car.fuel = 0;
+          car.engineOn = false;
+          carCurrentSpeed = 0;
+          setMsg('⛽ Бензин закончился (0.0л)! Мотор заглох');
+        }
+        syncHud();
+      }
+
+      const mode = getVehicleMode();
+      if (mode === 'car') {
+        const canDrive = (loc === 'garage') || (car.engineOn && car.fuel > 0.001);
+        const maxCarSpeed = (loc === 'garage' ? CAR_GARAGE_SPEED : CAR_STREET_SPEED) * mag;
+
+        if (brakeHeld) {
+          carCurrentSpeed = Math.max(0, carCurrentSpeed - 0.022);
+          car.braking = true;
+          car.turnSignal = null;
+        } else if (mag > 0.02 && canDrive) {
+          const targetAngle = Math.atan2(worldDy, worldDx);
+          let diff = targetAngle - car.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          car.angle += diff * 0.16;
+
+          if (loc === 'street') {
+            if (Math.abs(diff) > 0.25) {
+              car.turnSignal = diff > 0 ? 'right' : 'left';
+            } else {
+              car.turnSignal = null;
+            }
+          }
+
+          const turnFactor = Math.max(0.55, 1 - Math.abs(diff) / Math.PI);
+          const desiredSpeed = maxCarSpeed * turnFactor;
+          carCurrentSpeed += (desiredSpeed - carCurrentSpeed) * 0.18;
+          car.braking = false;
+        } else {
+          carCurrentSpeed = Math.max(0, carCurrentSpeed - 0.006);
+          car.turnSignal = null;
+          car.braking = (loc === 'street') && canDrive && carCurrentSpeed > 0.004;
+        }
+
+        if (carCurrentSpeed > 0.0005) {
+          moveEntity(car, Math.cos(car.angle) * carCurrentSpeed, Math.sin(car.angle) * carCurrentSpeed, minB, maxB, 0.55);
+          p.x = car.x; p.y = car.y;
+          if (loc === 'street') { car.sx = car.x; car.sy = car.y; p.sx = p.x; p.sy = p.y; }
+          else if (loc === 'garage') { car.gx = car.x; car.gy = car.y; p.gx = p.x; p.gy = p.y; }
+        } else {
+          carCurrentSpeed = 0;
+        }
+      } else if (mode === 'bike') {
+        if (brakeHeld) {
+          bikeCurrentSpeed = Math.max(0, bikeCurrentSpeed - 0.018);
+        } else if (mag > 0.002) {
+          const targetAngle = Math.atan2(worldDy, worldDx);
+          let diff = targetAngle - bike.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          bike.angle += diff * 0.2;
+          const desiredBikeSpeed = BIKE_SPEED * mag;
+          bikeCurrentSpeed += (desiredBikeSpeed - bikeCurrentSpeed) * 0.22;
+        } else {
+          bikeCurrentSpeed = Math.max(0, bikeCurrentSpeed - 0.005);
+        }
+
+        if (bikeCurrentSpeed > 0.0005) {
+          moveEntity(bike, Math.cos(bike.angle) * bikeCurrentSpeed, Math.sin(bike.angle) * bikeCurrentSpeed, minB, maxB, 0.3);
+          p.x = bike.x; p.y = bike.y;
+          if (loc === 'street') { bike.sx = bike.x; bike.sy = bike.y; p.sx = p.x; p.sy = p.y; }
+          else if (loc === 'garage') { bike.gx = bike.x; bike.gy = bike.y; p.gx = p.x; p.gy = p.y; }
+        } else {
+          bikeCurrentSpeed = 0;
+        }
+      } else if (mag > 0.002) {
+        const canRun = runHeld && energy > 0.2;
+        if (canRun) {
+          energy = Math.max(0, energy - RUN_ENERGY_COST_PER_SEC * dtSec);
+          if (energy <= 0.2) {
+            setRunState(false);
+            setMsg('⚡ Энергия на нуле — перешёл на шаг');
+          }
+          if (now - lastEnergyHudSync > 200) {
+            lastEnergyHudSync = now;
+            document.getElementById('energy').textContent = Math.round(energy);
+          }
+        }
+        const footSpeed = canRun ? RUN_SPEED : WALK_SPEED;
+        moveEntity(p, worldDx * footSpeed, worldDy * footSpeed, minB, maxB, 0.25);
+        if (loc === 'street') { p.sx = p.x; p.sy = p.y; }
+        else if (loc === 'garage') { p.gx = p.x; p.gy = p.y; }
+        else if (loc === 'house') { p.hx = p.x; p.hy = p.y; }
+        else if (loc === 'kiosk') { p.kx = p.x; p.ky = p.y; }
+      }
+
+      cam.x += (p.x - cam.x) * 0.18;
+      cam.y += (p.y - cam.y) * 0.18;
+
+      ctx.clearRect(0, 0, cv.width, cv.height);
+
+      const renderQueue = [];
+      const enqueue = (wx, wy, drawFn) => {
+        const pr = project3D(wx, wy, 0, basis);
+        renderQueue.push({ depth: pr.depth, drawFn });
+      };
+
+      if (loc === 'street') {
+        drawGroundGrid();
+
+        for (const b of buildings) {
+          enqueue(b.x + b.w / 2, b.y + b.d / 2, () => {
+            drawBlock(b.x, b.y, b.w, b.d, b.h, b.top, b.left, b.right);
+          });
+        }
+
+        enqueue(mainHouse.x + mainHouse.w / 2, mainHouse.y + mainHouse.d / 2, () => {
+          drawBlock(mainHouse.x, mainHouse.y, mainHouse.w, mainHouse.d, mainHouse.h, '#e2e8f0', '#cbd5e1', '#94a3b8');
+          const dPos = iso(mainHouse.doorX, mainHouse.doorY, 6);
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🏠/🚗 ДВЕРЬ', dPos.sx, dPos.sy - 4);
+        });
+
+        enqueue(gasStation.x + gasStation.w / 2, gasStation.y + gasStation.d / 2, () => {
+          drawBlock(gasStation.x, gasStation.y, gasStation.w, gasStation.d, gasStation.h, '#38bdf8', '#0284c7', '#0369a1');
+          const gPos = iso(gasStation.x + gasStation.w / 2, gasStation.y + gasStation.d / 2, gasStation.h + 6);
+          ctx.fillStyle = '#fef08a';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('⛽ АЗС', gPos.sx, gPos.sy);
+        });
+
+        for (const k of kiosks) {
+          enqueue(k.x + k.w / 2, k.y + k.d / 2, () => {
+            drawBlock(k.x, k.y, k.w, k.d, 34, '#fbbf24', '#d97706', '#b45309');
+            const kPos = iso(k.x + k.w / 2, k.y + k.d / 2, 40);
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('🌯 ШАУРМА', kPos.sx, kPos.sy);
+          });
+        }
+
+        if (jobMission) {
+          enqueue(jobMission.targetX, jobMission.targetY, () => {
+            const pulse = 0.25 + Math.abs(Math.sin(Date.now() / 320)) * 0.25;
+            drawBlock(
+              jobMission.targetX - 0.65,
+              jobMission.targetY - 0.65,
+              1.3,
+              1.3,
+              6,
+              jobMission.type === 'delivery' ? '#38bdf8' : '#c084fc',
+              '#0284c7',
+              '#0369a1',
+              false
+            );
+            const topPos = iso(jobMission.targetX, jobMission.targetY, 16 + pulse * 10);
+            ctx.fillStyle = '#fde047';
+            ctx.font = 'bold 11px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(
+              `${jobMission.type === 'delivery' ? '📦 ДОСТАВКА' : '🛒 ТОВАР'} (ДЕЙСТВИЕ)`,
+              topPos.sx,
+              topPos.sy
+            );
+          });
+        }
+
+        if (bikeZone === 'street') {
+          enqueue(bike.sx, bike.sy, () => drawBikeAt(bike.sx, bike.sy, bike.angle));
+        }
+
+        if (carZone === 'street') {
+          enqueue(car.sx, car.sy, () => drawCarAt(car.sx, car.sy, car.angle));
+        }
+      } else if (loc === 'house' || loc === 'garage' || loc === 'kiosk') {
+        const floorColor = loc === 'house' ? '#334155' : (loc === 'garage' ? '#27272a' : '#3b2f2f');
+        const wallColor = loc === 'house' ? '#94a3b8' : (loc === 'garage' ? '#71717a' : '#d97706');
+
+        drawBlock(-4, -4, 8, 8, 4, floorColor, '#1e293b', '#0f172a', false);
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+        ctx.lineWidth = 1;
+        for (let i = -4; i <= 4; i += 1) {
+          const a1 = iso(i, -4, 4);
+          const a2 = iso(i, 4, 4);
+          ctx.beginPath(); ctx.moveTo(a1.sx, a1.sy); ctx.lineTo(a2.sx, a2.sy); ctx.stroke();
+
+          const b1 = iso(-4, i, 4);
+          const b2 = iso(4, i, 4);
+          ctx.beginPath(); ctx.moveTo(b1.sx, b1.sy); ctx.lineTo(b2.sx, b2.sy); ctx.stroke();
+        }
+
+        enqueue(0, -4.15, () => {
+          drawBlock(-4.3, -4.3, 8.6, 0.3, 36, wallColor, '#475569', '#334155');
+        });
+        enqueue(-4.15, 0, () => {
+          drawBlock(-4.3, -4.3, 0.3, 8.6, 36, wallColor, '#475569', '#334155');
+        });
+
+        enqueue(0, 3.2, () => {
+          const exitPos = iso(0, 3.2, 6);
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(
+            loc === 'garage' && p.inCar
+              ? '🚗 ВЫЕХАТЬ (ДЕЙСТВИЕ)'
+              : (loc === 'kiosk' ? '🚪 ВЫХОД / СМЕНА (ДЕЙСТВИЕ)' : '🚪 ВЫХОД (ДЕЙСТВИЕ)'),
+            exitPos.sx,
+            exitPos.sy
+          );
+        });
+
+        if (loc === 'house') {
+          enqueue(-1.4, -1.8, () => {
+            drawBlock(-2.5, -2.5, 2.2, 1.4, 10, '#f8fafc', '#cbd5e1', '#94a3b8');
+            drawBlock(-2.4, -2.4, 0.6, 1.2, 12, '#fbbf24', '#d97706', '#b45309');
+          });
+        } else if (loc === 'garage') {
+          enqueue(2.5, -1.5, () => {
+            drawBlock(1.6, -2.6, 1.8, 2.2, 14, '#94a3b4', '#475569', '#334155');
+            const shelfPos = iso(2.5, -1.5, 18);
+            ctx.fillStyle = '#fde047';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('🛠 ГАРАЖ / ПОЛКА (ДЕЙСТВИЕ)', shelfPos.sx, shelfPos.sy);
+          });
+
+          if (bikeZone === 'garage' && !onBike) {
+            enqueue(bike.gx, bike.gy, () => drawBikeAt(bike.gx, bike.gy, bike.angle));
+          }
+          if (carZone === 'garage') {
+            enqueue(car.gx, car.gy, () => drawCarAt(car.gx, car.gy, car.angle));
+          }
+        } else if (loc === 'kiosk') {
+          enqueue(-2.0, -1.6, () => {
+            drawBlock(-2.7, -2.3, 1.4, 1.4, 10, '#fbbf24', '#d97706', '#b45309');
+            drawTableLabel(-2.0, -1.6, '🥩 ПРОДУКТЫ');
+          });
+          enqueue(0.0, -1.6, () => {
+            drawBlock(-0.7, -2.3, 1.4, 1.4, 10, '#38bdf8', '#0284c7', '#0369a1');
+            drawTableLabel(0.0, -1.6, '🌯 СТОЛ СБОРКИ');
+          });
+          enqueue(2.2, -1.6, () => {
+            drawBlock(1.5, -2.3, 1.4, 1.4, 10, '#4ade80', '#16a34a', '#15803d');
+            drawTableLabel(2.2, -1.6, '🛎 ВЫДАЧА (+₴)');
+          });
+        }
+      }
+
+      for (const id in others) {
+        const o = others[id];
+        if (o.loc !== loc) continue;
+        const moving = Math.hypot(o.tx - o.x, o.ty - o.y) > 0.02;
+        o.x += (o.tx - o.x) * 0.25;
+        o.y += (o.ty - o.y) * 0.25;
+        if (!o.inCar) {
+          enqueue(o.x, o.y, () => drawPerson(o.x, o.y, moving, false, '#10b981', 'Игрок'));
+        }
+      }
+
+      if (mode !== 'car') {
+        const isMoving = mag > 0.002;
+        const punching = now < p.punchTime;
+        const runningNow = mode === 'foot' && runHeld && energy > 0.2 && isMoving;
+        enqueue(p.x, p.y, () => {
+          drawPerson(
+            p.x,
+            p.y,
+            isMoving,
+            punching,
+            loc === 'kiosk' ? '#ea580c' : (mode === 'bike' ? '#16a34a' : (runningNow ? '#0284c7' : '#0f172a')),
+            loc === 'kiosk' ? 'Повар' : (mode === 'bike' ? 'Велик' : (runningNow ? 'Бег' : ''))
+          );
+        });
+      }
+
+      // От дальних объектов к ближним
+      renderQueue.sort((a, b) => b.depth - a.depth);
+      for (const item of renderQueue) {
+        item.drawFn();
+      }
+
+      const clockInfo = getGameClockInfo();
+      if (loc === 'street' && clockInfo.darkness > 0) {
+        ctx.fillStyle = `rgba(10, 15, 35, ${clockInfo.darkness})`;
+        ctx.fillRect(0, 0, cv.width, cv.height);
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('visibilitychange', () => {
+      if (document.hidden) saveGameProgress();
+    });
+    window.addEventListener('pagehide', saveGameProgress);
+    setInterval(saveGameProgress, 15000);
+
+    syncHud();
+    loadGameProgress().then(() => {
+      loop();
+    });
+  </script>
+</body>
+</html>
 
