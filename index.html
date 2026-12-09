@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Kyiv Life: IBF</title>
+  <title>Kyiv Life: IBF (Block Edition)</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -13,7 +13,7 @@
       --safe-right: env(safe-area-inset-right, 0px);
     }
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; overflow: hidden; background: #14181f; font-family: 'Segoe UI', Roboto, sans-serif; color: #fff; }
+    body { margin: 0; overflow: hidden; background: #101622; font-family: 'Segoe UI', Roboto, sans-serif; color: #fff; }
     canvas { display: block; width: 100vw; height: 100vh; }
     .hud-bar {
       position: fixed;
@@ -24,9 +24,9 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 6px;
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid #334155;
-      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid #475569;
+      border-radius: 6px;
       padding: 6px 10px;
       font-size: 11px;
       font-weight: 700;
@@ -37,8 +37,9 @@
       top: calc(44px + var(--safe-top));
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(0, 0, 0, 0.78);
-      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #64748b;
+      border-radius: 6px;
       padding: 5px 12px;
       font-size: 11px;
       color: #fde047;
@@ -49,13 +50,13 @@
       z-index: 20;
     }
     .choice-btn {
-      padding: 9px 13px; border-radius: 10px; border: 2px solid #fde047;
-      background: rgba(15, 23, 42, 0.96); color: #fff; font-weight: 800; font-size: 12px;
+      padding: 9px 13px; border-radius: 6px; border: 2px solid #fde047;
+      background: rgba(15, 23, 42, 0.97); color: #fff; font-weight: 800; font-size: 12px;
     }
     .panel-box {
       display: none; position: fixed; bottom: calc(112px + var(--safe-bottom)); left: 50%; transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.96); border: 2px solid #475569; border-radius: 14px;
-      padding: 10px 12px; z-index: 60; max-width: 94vw; box-shadow: 0 10px 25px rgba(0,0,0,0.65);
+      background: rgba(15, 23, 42, 0.97); border: 2px solid #64748b; border-radius: 8px;
+      padding: 10px 12px; z-index: 60; max-width: 94vw; box-shadow: 0 10px 25px rgba(0,0,0,0.7);
     }
     .panel-title { font-size: 12px; font-weight: 800; color: #fde047; margin-bottom: 8px; text-align: center; }
     .panel-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
@@ -64,8 +65,8 @@
       gap: 6px; flex-wrap: wrap; max-width: 290px; justify-content: flex-end; z-index: 40;
     }
     .car-btn {
-      padding: 7px 10px; border-radius: 10px; border: 1px solid #94a3b8;
-      background: rgba(15, 23, 42, 0.9); color: #fff; font-weight: 800; font-size: 11px;
+      padding: 7px 10px; border-radius: 6px; border: 1px solid #94a3b8;
+      background: rgba(15, 23, 42, 0.92); color: #fff; font-weight: 800; font-size: 11px;
     }
     #joyZone {
       position: fixed;
@@ -73,9 +74,9 @@
       left: calc(24px + var(--safe-left));
       width: 110px;
       height: 110px;
-      border-radius: 50%;
+      border-radius: 12px;
       background: rgba(255,255,255,0.12);
-      border: 2px solid rgba(255,255,255,0.25);
+      border: 2px solid rgba(255,255,255,0.28);
       touch-action: none;
       z-index: 30;
     }
@@ -98,7 +99,7 @@
   <canvas id="game"></canvas>
 
   <div class="hud-bar">
-    <div id="locLabel">🇺🇦 Киев: Район</div>
+    <div id="locLabel">🧱 Киев: Кубический район</div>
     <div id="timeHud">☀️ День 1 • 06:00</div>
     <div>💵 <span id="money">500</span> ₴</div>
     <div>⛽ <span id="fuelHud">50.0л (100%)</span></div>
@@ -124,7 +125,7 @@
     <div class="panel-grid">
       <button class="choice-btn" id="exitGarageWithCar" style="display:none;">🚗 Выехать на машине</button>
       <button class="choice-btn" id="exitGarageToHouse">🏠 В дом</button>
-      <button class="choice-btn" id="exitGarageToStreet">🇺🇦 На улицу</button>
+      <button class="choice-btn" id="exitGarageToStreet">🧱 На улицу</button>
       <button class="choice-btn" id="closeGarageExitMenu" style="border-color:#94a3b8;color:#cbd5e1;">✕</button>
     </div>
   </div>
@@ -161,17 +162,17 @@
   </div>
 
   <div id="joyZone">
-    <div id="joyStick" style="position:absolute;top:33px;left:33px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,0.65);pointer-events:none;"></div>
+    <div id="joyStick" style="position:absolute;top:33px;left:33px;width:40px;height:40px;border-radius:8px;background:rgba(255,255,255,0.72);border:2px solid rgba(15,23,42,0.5);pointer-events:none;"></div>
   </div>
 
   <div id="actionPad">
-    <button id="runBtn" style="width:62px;height:62px;border-radius:50%;border:2px solid #86efac;background:rgba(22,163,74,0.88);color:#fff;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
+    <button id="runBtn" style="width:62px;height:62px;border-radius:10px;border:2px solid #86efac;background:rgba(22,163,74,0.9);color:#fff;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
       🏃<br>БЕГ
     </button>
-    <button id="punch" style="width:62px;height:62px;border-radius:50%;border:2px solid #fca5a5;background:rgba(239,68,68,0.85);color:#fff;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
+    <button id="punch" style="width:62px;height:62px;border-radius:10px;border:2px solid #fca5a5;background:rgba(239,68,68,0.88);color:#fff;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
       👊<br>УДАР
     </button>
-    <button id="act" style="width:72px;height:72px;border-radius:50%;border:2px solid #fef08a;background:rgba(245,158,11,0.9);color:#111;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
+    <button id="act" style="width:72px;height:72px;border-radius:10px;border:2px solid #fef08a;background:rgba(245,158,11,0.94);color:#111;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
       ✋<br>ДЕЙСТВИЕ
     </button>
   </div>
@@ -325,10 +326,10 @@
       { x: -12.0, y: 9.0, w: 1.4, d: 1.4, name: 'Ларёк у дороги' }
     ];
     const buildings = [
-      { x: -5.5, y: -5.5, w: 3.5, d: 2.5, h: 95, top: '#94a3b8', left: '#64748b', right: '#475569' },
-      { x: 7.0, y: -9.0, w: 4.5, d: 3.5, h: 110, top: '#94a3b8', left: '#64748b', right: '#475569' },
-      { x: -15.0, y: 5.0, w: 4.0, d: 4.0, h: 85, top: '#94a3b8', left: '#64748b', right: '#475569' },
-      { x: 12.0, y: 11.0, w: 5.0, d: 3.0, h: 100, top: '#94a3b8', left: '#64748b', right: '#475569' }
+      { x: -5.5, y: -5.5, w: 3.5, d: 2.5, h: 95, top: '#9aa5b4', left: '#64748b', right: '#475569' },
+      { x: 7.0, y: -9.0, w: 4.5, d: 3.5, h: 110, top: '#9aa5b4', left: '#64748b', right: '#475569' },
+      { x: -15.0, y: 5.0, w: 4.0, d: 4.0, h: 85, top: '#9aa5b4', left: '#64748b', right: '#475569' },
+      { x: 12.0, y: 11.0, w: 5.0, d: 3.0, h: 100, top: '#9aa5b4', left: '#64748b', right: '#475569' }
     ];
 
     const roads = [
@@ -720,10 +721,10 @@
       cam.y = p.y;
 
       const label = document.getElementById('locLabel');
-      if (loc === 'house') label.textContent = '🏠 Киев: Внутри дома';
-      else if (loc === 'garage') label.textContent = '🚗 Киев: Гараж';
+      if (loc === 'house') label.textContent = '🏠 Киев: Кубический дом';
+      else if (loc === 'garage') label.textContent = '🚗 Киев: Блок-гараж';
       else if (loc === 'kiosk') label.textContent = '🌯 Ларёк: Смена';
-      else label.textContent = '🇺🇦 Киев: Район';
+      else label.textContent = '🧱 Киев: Кубический район';
     }
 
     async function saveGameProgress() {
@@ -856,6 +857,22 @@
       };
     }
 
+    // Кубический/воксельный рендер граней с чёткой обводкой и пиксельной сеткой
+    function drawVoxelFace(pts, fillColor, strokeColor = 'rgba(15, 23, 42, 0.35)') {
+      ctx.fillStyle = fillColor;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].sx, pts[0].sy);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].sx, pts[i].sy);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
     function drawIsoPrism(cx, cy, w, d, h, ang, topC, leftC, rightC) {
       const c = Math.cos(ang), s = Math.sin(ang);
       const hw = w / 2, hd = d / 2;
@@ -876,40 +893,55 @@
         const b = proj[(i + 1) % 4];
         const camDot = (b.y - a.y) - (b.x - a.x);
         if (camDot > 0.0001) {
-          ctx.fillStyle = (i % 2 === 0) ? rightC : leftC;
-          ctx.beginPath();
-          ctx.moveTo(a.sx, a.sy);
-          ctx.lineTo(b.sx, b.sy);
-          ctx.lineTo(b.sx, b.sy - h);
-          ctx.lineTo(a.sx, a.sy - h);
-          ctx.closePath();
-          ctx.fill();
+          drawVoxelFace([
+            { sx: a.sx, sy: a.sy },
+            { sx: b.sx, sy: b.sy },
+            { sx: b.sx, sy: b.sy - h },
+            { sx: a.sx, sy: a.sy - h }
+          ], (i % 2 === 0) ? rightC : leftC);
         }
       }
 
-      ctx.fillStyle = topC;
-      ctx.beginPath();
-      ctx.moveTo(proj[0].sx, proj[0].sy - h);
-      for (let i = 1; i < 4; i++) {
-        ctx.lineTo(proj[i].sx, proj[i].sy - h);
-      }
-      ctx.closePath();
-      ctx.fill();
+      drawVoxelFace(proj.map(pt => ({ sx: pt.sx, sy: pt.sy - h })), topC);
     }
 
-    function drawBlock(x, y, w, d, h, topC, leftC, rightC) {
+    function drawBlock(x, y, w, d, h, topC, leftC, rightC, voxelDetail = true) {
       const p1 = iso(x, y), p2 = iso(x + w, y), p3 = iso(x + w, y + d), p4 = iso(x, y + d);
-      ctx.fillStyle = leftC;
-      ctx.beginPath(); ctx.moveTo(p4.sx, p4.sy); ctx.lineTo(p3.sx, p3.sy);
-      ctx.lineTo(p3.sx, p3.sy - h); ctx.lineTo(p4.sx, p4.sy - h); ctx.fill();
 
-      ctx.fillStyle = rightC;
-      ctx.beginPath(); ctx.moveTo(p3.sx, p3.sy); ctx.lineTo(p2.sx, p2.sy);
-      ctx.lineTo(p2.sx, p2.sy - h); ctx.lineTo(p3.sx, p3.sy - h); ctx.fill();
+      drawVoxelFace([
+        { sx: p4.sx, sy: p4.sy },
+        { sx: p3.sx, sy: p3.sy },
+        { sx: p3.sx, sy: p3.sy - h },
+        { sx: p4.sx, sy: p4.sy - h }
+      ], leftC);
 
-      ctx.fillStyle = topC;
-      ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy - h); ctx.lineTo(p2.sx, p2.sy - h);
-      ctx.lineTo(p3.sx, p3.sy - h); ctx.lineTo(p4.sx, p4.sy - h); ctx.fill();
+      drawVoxelFace([
+        { sx: p3.sx, sy: p3.sy },
+        { sx: p2.sx, sy: p2.sy },
+        { sx: p2.sx, sy: p2.sy - h },
+        { sx: p3.sx, sy: p3.sy - h }
+      ], rightC);
+
+      drawVoxelFace([
+        { sx: p1.sx, sy: p1.sy - h },
+        { sx: p2.sx, sy: p2.sy - h },
+        { sx: p3.sx, sy: p3.sy - h },
+        { sx: p4.sx, sy: p4.sy - h }
+      ], topC);
+
+      if (voxelDetail && h >= 14 && (w + d) >= 2.2) {
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
+        ctx.lineWidth = 1;
+        const rows = Math.max(1, Math.floor(h / 14));
+        for (let r = 1; r < rows; r++) {
+          const offset = (r / rows) * h;
+          ctx.beginPath();
+          ctx.moveTo(p4.sx, p4.sy - offset);
+          ctx.lineTo(p3.sx, p3.sy - offset);
+          ctx.lineTo(p2.sx, p2.sy - offset);
+          ctx.stroke();
+        }
+      }
     }
 
     function drawTableLabel(x, y, text) {
@@ -917,7 +949,7 @@
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
       ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
       ctx.strokeText(text, pos.sx, pos.sy - 16);
       ctx.fillStyle = '#090d16';
       ctx.fillText(text, pos.sx, pos.sy - 16);
@@ -940,7 +972,7 @@
           const pt1 = iso(tip1.x, tip1.y);
           const pt2 = iso(tip2.x, tip2.y);
 
-          ctx.fillStyle = 'rgba(253, 224, 71, 0.18)';
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.2)';
           ctx.beginPath();
           ctx.moveTo(pf.sx, pf.sy - 5);
           ctx.lineTo(pt1.sx, pt1.sy - 2);
@@ -951,47 +983,47 @@
       }
 
       const wheels = [
-        { lx: 0.34, ly: -0.40 },
-        { lx: 0.34, ly: 0.40 },
-        { lx: -0.34, ly: -0.40 },
-        { lx: -0.34, ly: 0.40 }
+        { lx: 0.36, ly: -0.40 },
+        { lx: 0.36, ly: 0.40 },
+        { lx: -0.36, ly: -0.40 },
+        { lx: -0.36, ly: 0.40 }
       ];
-      const rimColor = rimStyleIdx === 0 ? '#111827' : '#cbd5e1';
+      const rimColor = rimStyleIdx === 0 ? '#111827' : '#e2e8f0';
       for (const w of wheels) {
         const wp = localToWorld(w.lx, w.ly);
-        drawIsoPrism(wp.x, wp.y, 0.24, 0.14, 7, ang, rimColor, '#090d16', '#1f2937');
+        drawIsoPrism(wp.x, wp.y, 0.24, 0.16, 8, ang, rimColor, '#090d16', '#1f2937');
       }
 
-      drawIsoPrism(x, y, 1.26, 0.76, 11, ang, col.top, col.left, col.right);
+      drawIsoPrism(x, y, 1.28, 0.78, 11, ang, col.top, col.left, col.right);
 
       const cab = localToWorld(-0.08, 0);
-      drawIsoPrism(cab.x, cab.y, 0.64, 0.64, 18, ang, col.cabTop, col.cabSide, col.left);
+      drawIsoPrism(cab.x, cab.y, 0.66, 0.66, 18, ang, col.cabTop, col.cabSide, col.left);
 
-      const hl1 = localToWorld(0.64, -0.24);
-      const hl2 = localToWorld(0.64, 0.24);
+      const hl1 = localToWorld(0.66, -0.24);
+      const hl2 = localToWorld(0.66, 0.24);
       const p1 = iso(hl1.x, hl1.y);
       const p2 = iso(hl2.x, hl2.y);
       ctx.fillStyle = car.lightsOn ? '#fef08a' : '#ca8a04';
-      ctx.beginPath(); ctx.arc(p1.sx, p1.sy - 6, 3, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(p2.sx, p2.sy - 6, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(p1.sx - 2.5, p1.sy - 8, 5, 4);
+      ctx.fillRect(p2.sx - 2.5, p2.sy - 8, 5, 4);
 
       const blinkOn = Math.floor(Date.now() / 260) % 2 === 0;
-      const rearL = localToWorld(-0.64, -0.26);
-      const rearR = localToWorld(-0.64, 0.26);
+      const rearL = localToWorld(-0.66, -0.26);
+      const rearR = localToWorld(-0.66, 0.26);
       const prL = iso(rearL.x, rearL.y);
       const prR = iso(rearR.x, rearR.y);
 
       ctx.fillStyle = car.braking ? '#ff2a2a' : '#7f1d1d';
-      ctx.beginPath(); ctx.arc(prL.sx, prL.sy - 6, 2.8, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(prR.sx, prR.sy - 6, 2.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(prL.sx - 2.5, prL.sy - 8, 5, 4);
+      ctx.fillRect(prR.sx - 2.5, prR.sy - 8, 5, 4);
 
       if (blinkOn && car.turnSignal === 'left') {
         ctx.fillStyle = '#facc15';
-        ctx.beginPath(); ctx.arc(prL.sx, prL.sy - 10, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(prL.sx - 2.5, prL.sy - 13, 5, 4);
       }
       if (blinkOn && car.turnSignal === 'right') {
         ctx.fillStyle = '#facc15';
-        ctx.beginPath(); ctx.arc(prR.sx, prR.sy - 10, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(prR.sx - 2.5, prR.sy - 13, 5, 4);
       }
 
       if (Date.now() < car.hornUntil) {
@@ -1004,12 +1036,12 @@
     }
 
     function drawBikeAt(x, y, ang = 0) {
-      drawIsoPrism(x, y, 0.85, 0.22, 8, ang, '#22c55e', '#16a34a', '#15803d');
+      drawIsoPrism(x, y, 0.88, 0.24, 9, ang, '#4ade80', '#16a34a', '#15803d');
       const topPos = iso(x, y);
       ctx.fillStyle = '#bbf7d0';
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(p.carriedCanister !== null && onBike ? '🚲+🛢️' : '🚲', topPos.sx, topPos.sy - 16);
+      ctx.fillText(p.carriedCanister !== null && onBike ? '🚲+🛢️' : '🚲', topPos.sx, topPos.sy - 17);
     }
 
     function drawRoads() {
@@ -1019,15 +1051,14 @@
         const p3 = iso(r.x + r.w, r.y + r.d);
         const p4 = iso(r.x, r.y + r.d);
 
-        ctx.fillStyle = '#1e293b';
-        ctx.beginPath();
-        ctx.moveTo(p1.sx, p1.sy + 1);
-        ctx.lineTo(p2.sx, p2.sy + 1);
-        ctx.lineTo(p3.sx, p3.sy + 1);
-        ctx.lineTo(p4.sx, p4.sy + 1);
-        ctx.closePath(); ctx.fill();
+        drawVoxelFace([
+          { sx: p1.sx, sy: p1.sy + 1 },
+          { sx: p2.sx, sy: p2.sy + 1 },
+          { sx: p3.sx, sy: p3.sy + 1 },
+          { sx: p4.sx, sy: p4.sy + 1 }
+        ], '#1e293b', 'rgba(148, 163, 184, 0.2)');
 
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.6)';
         ctx.lineWidth = 2;
         ctx.setLineDash([8, 8]);
         ctx.beginPath();
@@ -1051,9 +1082,9 @@
 
     function drawGroundGrid() {
       const size = WORLD_MAX - WORLD_MIN;
-      drawBlock(WORLD_MIN, WORLD_MIN, size, size, 4, '#2d3748', '#1a202c', '#171923');
+      drawBlock(WORLD_MIN, WORLD_MIN, size, size, 4, '#3b6e3c', '#264927', '#1d381e', false);
 
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
       ctx.lineWidth = 1;
       for (let i = WORLD_MIN; i <= WORLD_MAX; i += 2) {
         const a1 = iso(i, WORLD_MIN);
@@ -1076,10 +1107,11 @@
         jobMission.targetY - 0.65,
         1.3,
         1.3,
-        3,
-        jobMission.type === 'delivery' ? '#38bdf8' : '#a855f7',
+        6,
+        jobMission.type === 'delivery' ? '#38bdf8' : '#c084fc',
         '#0284c7',
-        '#0369a1'
+        '#0369a1',
+        false
       );
       const topPos = iso(jobMission.targetX, jobMission.targetY);
       ctx.fillStyle = '#fde047';
@@ -1088,7 +1120,7 @@
       ctx.fillText(
         `${jobMission.type === 'delivery' ? '📦 ДОСТАВКА' : '🛒 ТОВАР'} (ДЕЙСТВИЕ)`,
         topPos.sx,
-        topPos.sy - 20 - pulse * 10
+        topPos.sy - 22 - pulse * 10
       );
     }
 
@@ -1104,7 +1136,20 @@
     }
 
     function drawInterior(floorColor, wallColor) {
-      drawBlock(-4, -4, 8, 8, 4, floorColor, '#1e293b', '#0f172a');
+      drawBlock(-4, -4, 8, 8, 4, floorColor, '#1e293b', '#0f172a', false);
+
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+      ctx.lineWidth = 1;
+      for (let i = -4; i <= 4; i += 1) {
+        const a1 = iso(i, -4);
+        const a2 = iso(i, 4);
+        ctx.beginPath(); ctx.moveTo(a1.sx, a1.sy - 4); ctx.lineTo(a2.sx, a2.sy - 4); ctx.stroke();
+
+        const b1 = iso(-4, i);
+        const b2 = iso(4, i);
+        ctx.beginPath(); ctx.moveTo(b1.sx, b1.sy - 4); ctx.lineTo(b2.sx, b2.sy - 4); ctx.stroke();
+      }
+
       drawBlock(-4.3, -4.3, 8.6, 0.3, 36, wallColor, '#475569', '#334155');
       drawBlock(-4.3, -4.3, 0.3, 8.6, 36, wallColor, '#475569', '#334155');
 
@@ -1121,14 +1166,14 @@
       );
 
       if (loc === 'house') {
-        drawBlock(-2.5, -2.5, 2.2, 1.4, 8, '#f8fafc', '#cbd5e1', '#94a3b8');
-        drawBlock(-2.4, -2.4, 0.6, 1.2, 10, '#f59e0b', '#d97706', '#b45309');
+        drawBlock(-2.5, -2.5, 2.2, 1.4, 10, '#f8fafc', '#cbd5e1', '#94a3b8');
+        drawBlock(-2.4, -2.4, 0.6, 1.2, 12, '#fbbf24', '#d97706', '#b45309');
       } else if (loc === 'garage') {
-        drawBlock(1.6, -2.6, 1.8, 2.2, 12, '#64748b', '#475569', '#334155');
+        drawBlock(1.6, -2.6, 1.8, 2.2, 14, '#94a3b4', '#475569', '#334155');
         const shelfPos = iso(2.5, -1.5);
         ctx.fillStyle = '#fde047';
         ctx.font = 'bold 10px sans-serif';
-        ctx.fillText('🛠 ГАРАЖ / ПОЛКА (ДЕЙСТВИЕ)', shelfPos.sx, shelfPos.sy - 16);
+        ctx.fillText('🛠 ГАРАЖ / ПОЛКА (ДЕЙСТВИЕ)', shelfPos.sx, shelfPos.sy - 18);
 
         if (bikeZone === 'garage' && !onBike) {
           drawBikeAt(bike.gx, bike.gy, bike.angle);
@@ -1137,36 +1182,49 @@
           drawCarAt(car.gx, car.gy, car.angle);
         }
       } else if (loc === 'kiosk') {
-        drawBlock(-2.7, -2.3, 1.4, 1.4, 10, '#f59e0b', '#d97706', '#b45309');
+        drawBlock(-2.7, -2.3, 1.4, 1.4, 10, '#fbbf24', '#d97706', '#b45309');
         drawTableLabel(-2.0, -1.6, '🥩 ПРОДУКТЫ');
 
         drawBlock(-0.7, -2.3, 1.4, 1.4, 10, '#38bdf8', '#0284c7', '#0369a1');
         drawTableLabel(0.0, -1.6, '🌯 СТОЛ СБОРКИ');
 
-        drawBlock(1.5, -2.3, 1.4, 1.4, 10, '#22c55e', '#16a34a', '#15803d');
+        drawBlock(1.5, -2.3, 1.4, 1.4, 10, '#4ade80', '#16a34a', '#15803d');
         drawTableLabel(2.2, -1.6, '🛎 ВЫДАЧА (+₴)');
       }
     }
 
     function drawPerson(x, y, isMoving, punching, shirtColor, label) {
       const walk = isMoving ? Math.sin(Date.now() / 110) * 0.08 : 0;
-      drawBlock(x - 0.14, y - 0.08 + walk, 0.12, 0.14, 12, '#1e3a8a', '#172554', '#1e40af');
-      drawBlock(x + 0.02, y - 0.08 - walk, 0.12, 0.14, 12, '#1e3a8a', '#172554', '#1e40af');
+      drawBlock(x - 0.14, y - 0.08 + walk, 0.12, 0.14, 12, '#2563eb', '#1e3a8a', '#172554', false);
+      drawBlock(x + 0.02, y - 0.08 - walk, 0.12, 0.14, 12, '#2563eb', '#1e3a8a', '#172554', false);
 
       const pos = iso(x, y);
       ctx.fillStyle = shirtColor;
       ctx.fillRect(pos.sx - 7, pos.sy - 26, 14, 14);
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pos.sx - 7, pos.sy - 26, 14, 14);
+
       ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(pos.sx - 10, pos.sy - 25 + walk * 20, 3, 11);
+      ctx.fillRect(pos.sx - 11, pos.sy - 25 + walk * 20, 4, 11);
       if (punching) {
         ctx.fillRect(pos.sx + 7, pos.sy - 26, 12, 4);
       } else {
-        ctx.fillRect(pos.sx + 7, pos.sy - 25 - walk * 20, 3, 11);
+        ctx.fillRect(pos.sx + 7, pos.sy - 25 - walk * 20, 4, 11);
       }
+
+      // Кубическая голова в стиле Minecraft
       ctx.fillStyle = '#fcd34d';
-      ctx.beginPath(); ctx.arc(pos.sx, pos.sy - 32, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(pos.sx - 6, pos.sy - 38, 12, 12);
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.strokeRect(pos.sx - 6, pos.sy - 38, 12, 12);
+
       ctx.fillStyle = '#334155';
-      ctx.beginPath(); ctx.arc(pos.sx, pos.sy - 34, 6, Math.PI, 0); ctx.fill();
+      ctx.fillRect(pos.sx - 6, pos.sy - 38, 12, 4);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(pos.sx - 3, pos.sy - 32, 2, 2);
+      ctx.fillRect(pos.sx + 2, pos.sy - 32, 2, 2);
 
       const cookBadge = cookStep === 'need_wrap' ? '🥩' : (cookStep === 'ready_serve' ? '🌯' : '');
       const canBadge = p.carriedCanister !== null ? `🛢️${formatLiters(p.carriedCanister)}л` : '';
@@ -1175,7 +1233,7 @@
         ctx.fillStyle = '#fde047';
         ctx.font = 'bold 10px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`${label ? label + ' ' : ''}${badge}`.trim(), pos.sx, pos.sy - 44);
+        ctx.fillText(`${label ? label + ' ' : ''}${badge}`.trim(), pos.sx, pos.sy - 45);
       }
     }
 
@@ -1500,7 +1558,7 @@
         p.inCar = false;
         onBike = false;
         p.hx = 0; p.hy = 1.5;
-        label.textContent = '🏠 Киев: Внутри дома';
+        label.textContent = '🏠 Киев: Кубический дом';
         setMsg('Ты в доме. Подойди к выходу и жми ДЕЙСТВИЕ');
       } else if (loc === 'kiosk') {
         p.inCar = false;
@@ -1534,7 +1592,7 @@
           p.gx = 0; p.gy = 1.5;
           setMsg('Ты в гараже. Подойди к полке 🛠, машине, велику или выходу');
         }
-        label.textContent = '🚗 Киев: Гараж';
+        label.textContent = '🚗 Киев: Блок-гараж';
       } else {
         const shouldDriveOut = withCar || (prevLoc === 'garage' && p.inCar && carZone === 'garage');
         if (shouldDriveOut) {
@@ -1574,7 +1632,7 @@
         }
         cookStep = 'none';
         shiftEarned = 0;
-        label.textContent = '🇺🇦 Киев: Район';
+        label.textContent = '🧱 Киев: Кубический район';
       }
 
       normalizeState();
@@ -1622,7 +1680,7 @@
     const setRunState = (active) => {
       runHeld = active;
       runBtn.style.transform = active ? 'scale(0.94)' : 'scale(1)';
-      runBtn.style.background = active ? 'rgba(21,128,61,0.98)' : 'rgba(22,163,74,0.88)';
+      runBtn.style.background = active ? 'rgba(21,128,61,0.98)' : 'rgba(22,163,74,0.9)';
     };
     runBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -1671,7 +1729,7 @@
       }
       if (loc !== 'street') return;
       p.punchTime = Date.now() + 220;
-      setMsg('👊 Хук справа!');
+      setMsg('👊 Блочный хук справа!');
     });
 
     const releasePunchOrBrake = () => {
@@ -2066,7 +2124,7 @@
         ctx.fillText('⛽ АЗС', gPos.sx, gPos.sy - 42);
 
         for (const k of kiosks) {
-          drawBlock(k.x, k.y, k.w, k.d, 34, '#f59e0b', '#d97706', '#b45309');
+          drawBlock(k.x, k.y, k.w, k.d, 34, '#fbbf24', '#d97706', '#b45309');
           const kPos = iso(k.x + k.w / 2, k.y + k.d / 2);
           ctx.fillStyle = '#fef08a';
           ctx.font = 'bold 10px sans-serif';
