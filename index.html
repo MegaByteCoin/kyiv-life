@@ -53,6 +53,7 @@
     .choice-btn {
       padding: 9px 13px; border-radius: 6px; border: 2px solid #fde047;
       background: rgba(15, 23, 42, 0.97); color: #fff; font-weight: 800; font-size: 12px;
+      display: inline-flex; align-items: center; gap: 6px;
     }
     .panel-box {
       display: none; position: fixed; bottom: calc(112px + var(--safe-bottom)); left: 50%; transform: translateX(-50%);
@@ -89,6 +90,54 @@
       gap: 10px;
       align-items: center;
       z-index: 30;
+    }
+    #combatSlotWrap {
+      position: relative;
+      width: 62px;
+      height: 62px;
+    }
+    #punch {
+      width: 62px;
+      height: 62px;
+      border-radius: 14px;
+      border: 2px solid #fca5a5;
+      background: rgba(239, 68, 68, 0.88);
+      color: #fff;
+      font-weight: 900;
+      font-size: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    #weaponPickerPopup {
+      display: none;
+      position: fixed;
+      bottom: calc(96px + var(--safe-bottom));
+      right: calc(24px + var(--safe-right));
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+      z-index: 65;
+    }
+    .weapon-pick-svg {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      border: 2px solid #fde047;
+      background: rgba(15, 23, 42, 0.96);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.65);
+      touch-action: none;
+      padding: 0;
+    }
+    .weapon-pick-svg.active {
+      border-color: #4ade80;
+      background: rgba(20, 83, 45, 0.96);
     }
   </style>
 </head>
@@ -139,6 +188,14 @@
     </div>
   </div>
 
+  <div id="gunShopMenu" class="panel-box">
+    <div class="panel-title" id="gunShopTitle">🔫 Оружейный магазин</div>
+    <div class="panel-grid" id="gunShopList"></div>
+    <div style="margin-top:8px;text-align:center;">
+      <button class="choice-btn" id="closeGunShopMenu" style="border-color:#94a3b8;color:#cbd5e1;padding:6px 14px;">Закрыть</button>
+    </div>
+  </div>
+
   <div id="carInvMenu" class="panel-box">
     <div class="panel-title" id="carInvTitle">🎒 Инвентарь машины</div>
     <div class="panel-grid" id="carInvList"></div>
@@ -161,6 +218,8 @@
     <button class="car-btn" id="btnCarInv">🎒 Авто</button>
   </div>
 
+  <div id="weaponPickerPopup"></div>
+
   <div id="joyZone">
     <div id="joyStick" style="position:absolute;top:33px;left:33px;width:40px;height:40px;border-radius:8px;background:rgba(255,255,255,0.72);border:2px solid rgba(15,23,42,0.5);pointer-events:none;"></div>
   </div>
@@ -169,14 +228,13 @@
     <button id="runBtn" style="width:62px;height:62px;border-radius:10px;border:2px solid #86efac;background:rgba(22,163,74,0.9);color:#fff;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
       🏃<br>БЕГ
     </button>
-    <button id="punch" style="width:62px;height:62px;border-radius:10px;border:2px solid #fca5a5;background:rgba(239,68,68,0.88);color:#fff;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
-      👊<br>УДАР
-    </button>
+    <div id="combatSlotWrap">
+      <button id="punch" aria-label="Удар / Оружие"></button>
+    </div>
     <button id="act" style="width:72px;height:72px;border-radius:10px;border:2px solid #fef08a;background:rgba(245,158,11,0.94);color:#111;font-weight:900;font-size:10px;box-shadow:0 4px 12px rgba(0,0,0,0.5);touch-action:none;">
       ✋<br>ДЕЙСТВИЕ
     </button>
   </div>
-
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
@@ -265,6 +323,59 @@
     let gameDay = 1;
     let dayProgress = 0.25;
 
+    const WEAPON_CATALOG = [
+      { id: 'knuckle', name: 'Кастет', price: 15, kind: 'melee', verb: 'Удар кастетом' },
+      { id: 'bat', name: 'Бита', price: 20, kind: 'melee', verb: 'Удар битой' },
+      { id: 'knife', name: 'Нож', price: 10, kind: 'blade', verb: 'Удар ножом' },
+      { id: 'pistol', name: 'Пистолет', price: 30, kind: 'gun', verb: 'Выстрел из пистолета' },
+      { id: 'shotgun', name: 'Ружьё', price: 40, kind: 'gun', verb: 'Выстрел из ружья' },
+      { id: 'rifle', name: 'Автомат', price: 50, kind: 'rifle', verb: 'Очередь из автомата' }
+    ];
+
+    function getWeaponSvg(id, size = 34) {
+      if (id === 'fist') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none">
+          <path d="M9 19V11a2.5 2.5 0 0 1 5 0v6M14 17V9.5a2.5 2.5 0 0 1 5 0V17M19 17V10.5a2.5 2.5 0 0 1 5 0V18M24 18v-5.5a2.5 2.5 0 0 1 5 0V22c0 5-3.5 8-8.5 8H16c-4.5 0-8-3-8-7.5v-2a2.5 2.5 0 0 1 4.5-1.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`;
+      }
+      if (id === 'knuckle') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none">
+          <rect x="8" y="10" width="20" height="7" rx="2.5" fill="#fde047" stroke="#0f172a" stroke-width="2"/>
+          <path d="M10 17v7a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-7" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>`;
+      }
+      if (id === 'bat') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none">
+          <path d="M8 28L25 10c1.8-1.8 4.4-1.5 5.6.3 1.2 1.8.6 4.4-1.4 5.8L11 30.5c-1.1.8-2.6.6-3.3-.4-.7-1-.5-2.4.3-3.1Z" fill="#f59e0b" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+        </svg>`;
+      }
+      if (id === 'knife') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none">
+          <path d="M18 6l5 13h-4v3h-2v-3h-4L18 6Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+          <rect x="13" y="22" width="10" height="2.5" rx="1" fill="#fde047"/>
+          <rect x="15.5" y="24.5" width="5" height="6.5" rx="1.5" fill="#94a3b8" stroke="#0f172a" stroke-width="1.6"/>
+        </svg>`;
+      }
+      if (id === 'pistol') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none">
+          <path d="M6 12h23v5H16l-2 11H8.5L11 17H6v-5Z" fill="#f8fafc" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="24" cy="14.5" r="1.5" fill="#ef4444"/>
+        </svg>`;
+      }
+      if (id === 'shotgun') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none">
+          <path d="M4 14h28v3.5H15l-2 4.5H4V14Z" fill="#cbd5e1" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M17 17.5h9v3h-9z" fill="#f59e0b" stroke="#0f172a" stroke-width="1.6"/>
+        </svg>`;
+      }
+      return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none">
+        <path d="M3 13h30v3.5H18l-2 11h-4.5L14 16.5H3V13Z" fill="#f8fafc" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M20 16.5l3 8h-3.5l-2-8h2.5Z" fill="#facc15" stroke="#0f172a" stroke-width="1.5"/>
+        <circle cx="28" cy="14.7" r="1.3" fill="#ef4444"/>
+        <circle cx="24.5" cy="14.7" r="1.3" fill="#ef4444"/>
+      </svg>`;
+    }
+
     let money = 500, food = 80, energy = 90;
     let loc = 'street';
     let carZone = 'street';
@@ -276,6 +387,14 @@
     let carCurrentSpeed = 0;
     let bikeCurrentSpeed = 0;
     let lastEnergyHudSync = 0;
+
+    let ownedWeapons = [];
+    let equippedWeapon = null;
+    let weaponPickerOpen = false;
+    let holdTimer = null;
+    let holdTriggered = false;
+    let attackFxUntil = 0;
+    let attackFxKind = 'fist';
 
     let camYaw = Math.PI / 4;
     let camPitch = 0.62;
@@ -294,6 +413,7 @@
       gx: 0, gy: 1.5,
       hx: 0, hy: 1.5,
       kx: 0, ky: 1.8,
+      wx: 0, wy: 1.8,
       inCar: false, punchTime: 0, carriedCanister: null
     };
     const cam = { x: p.x, y: p.y };
@@ -333,35 +453,29 @@
       extinguishers: 1
     };
 
-    // Перекрёсток в центре (0, 0): дорога по X (y: -2.0..2.0) и дорога по Y (x: -2.0..2.0)
     const roads = [
       { x: WORLD_MIN, y: -2.0, w: WORLD_MAX - WORLD_MIN, d: 4.0, axis: 'x' },
       { x: -2.0, y: WORLD_MIN, w: 4.0, d: WORLD_MAX - WORLD_MIN, axis: 'y' }
     ];
 
-    // Интерактивные объекты: дом с гаражом, АЗС и ларьки у дорог/кварталов
     const mainHouse = { x: 3.4, y: -6.8, w: 4.2, d: 3.6, h: 92, doorX: 5.5, doorY: -2.9 };
     const gasStation = { x: -7.6, y: 3.4, w: 3.6, d: 3.2, h: 76 };
+    const gunShop = { x: -7.6, y: -2.2, w: 3.6, d: 3.0, h: 82 };
     const kiosks = [
       { x: 3.0, y: 3.2, w: 2.0, d: 2.0, name: 'Ларёк у перекрёстка' },
       { x: -5.4, y: -5.2, w: 2.0, d: 2.0, name: 'Ларёк у квартала' },
       { x: 11.5, y: -5.2, w: 2.0, d: 2.0, name: 'Ларёк на востоке' }
     ];
 
-    // Высота этажа ~70px (человек ~38px):
-    // 3 этажа = 210px, 4 этажа = 280px, 5 этажей = 350px
     const FLOOR_PX = 70;
     const buildings = [
-      // 3 трёхэтажных дома (3 этажа = 210px)
       { floors: 3, x: 3.4,   y: -15.6, w: 7.4,  d: 5.2, top: '#e2e8f0', left: '#cbd5e1', right: '#94a3b8', roof: '#9a3412' },
       { floors: 3, x: -10.8, y: -11.4, w: 7.6,  d: 5.4, top: '#fef3c7', left: '#fde68a', right: '#d97706', roof: '#991b1b' },
       { floors: 3, x: -14.8, y: 3.4,   w: 6.4,  d: 7.4, top: '#e0f2fe', left: '#bae6fd', right: '#7dd3fc', roof: '#1e3a8a' },
 
-      // 2 четырёхэтажных дома (4 этажа = 280px)
       { floors: 4, x: 12.2,  y: -15.8, w: 8.6,  d: 6.2, top: '#f1f5f9', left: '#cbd5e1', right: '#64748b', roof: '#334155' },
       { floors: 4, x: 3.4,   y: 11.6,  w: 8.4,  d: 6.4, top: '#ffedd5', left: '#fed7aa', right: '#ea580c', roof: '#431407' },
 
-      // 4 пятиэтажных дома (5 этажей = 350px)
       { floors: 5, x: -20.8, y: -19.4, w: 9.2,  d: 7.2, top: '#cbd5e1', left: '#94a3b8', right: '#475569', roof: '#1e293b' },
       { floors: 5, x: 13.8,  y: 3.4,   w: 9.6,  d: 7.2, top: '#e2e8f0', left: '#94a3b8', right: '#475569', roof: '#0f172a' },
       { floors: 5, x: -19.6, y: 12.2,  w: 9.8,  d: 7.6, top: '#dbeafe', left: '#93c5fd', right: '#3b82f6', roof: '#172554' },
@@ -370,6 +484,11 @@
 
     const punchBtn = document.getElementById('punch');
     const runBtn = document.getElementById('runBtn');
+    const weaponPickerPopup = document.getElementById('weaponPickerPopup');
+
+    function getWeaponById(id) {
+      return WEAPON_CATALOG.find(w => w.id === id) || null;
+    }
 
     function getVehicleMode() {
       if (p.inCar) return 'car';
@@ -379,6 +498,46 @@
 
     function isOnTransport() {
       return getVehicleMode() !== 'foot';
+    }
+
+    function closeWeaponPicker() {
+      weaponPickerOpen = false;
+      weaponPickerPopup.style.display = 'none';
+      weaponPickerPopup.innerHTML = '';
+    }
+
+    function renderWeaponPicker() {
+      if (!weaponPickerOpen || isOnTransport() || ownedWeapons.length === 0) {
+        closeWeaponPicker();
+        return;
+      }
+      weaponPickerPopup.innerHTML = '';
+
+      const items = [
+        ...ownedWeapons.map(id => getWeaponById(id)).filter(Boolean),
+        { id: 'fist', name: 'Кулак' }
+      ];
+
+      for (const item of items) {
+        const isSelected = (item.id === 'fist' && !equippedWeapon) || (equippedWeapon === item.id);
+        const btn = document.createElement('button');
+        btn.className = 'weapon-pick-svg' + (isSelected ? ' active' : '');
+        btn.title = item.name;
+        btn.innerHTML = getWeaponSvg(item.id, 30);
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          requestBestFullscreen();
+          equippedWeapon = (item.id === 'fist') ? null : item.id;
+          closeWeaponPicker();
+          syncActionButtonMode();
+          setMsg(equippedWeapon ? `Выбрано: ${item.name}` : 'Убрал оружие (кулак)');
+          saveGameProgress();
+        });
+        weaponPickerPopup.appendChild(btn);
+      }
+
+      weaponPickerPopup.style.display = 'flex';
     }
 
     function syncRunOrEngineButton() {
@@ -397,14 +556,19 @@
 
     function syncActionButtonMode() {
       if (isOnTransport()) {
+        closeWeaponPicker();
         punchBtn.innerHTML = '🛑<br>ТОРМОЗ';
         punchBtn.style.borderColor = '#fdba74';
         punchBtn.style.background = brakeHeld ? 'rgba(194,65,12,0.98)' : 'rgba(234,88,12,0.9)';
       } else {
         brakeHeld = false;
-        punchBtn.innerHTML = '👊<br>УДАР';
-        punchBtn.style.borderColor = '#fca5a5';
-        punchBtn.style.background = 'rgba(239,68,68,0.85)';
+        if (equippedWeapon && !ownedWeapons.includes(equippedWeapon)) {
+          equippedWeapon = null;
+        }
+        const activeIcon = equippedWeapon || 'fist';
+        punchBtn.innerHTML = getWeaponSvg(activeIcon, 34);
+        punchBtn.style.borderColor = equippedWeapon ? '#fde047' : '#fca5a5';
+        punchBtn.style.background = equippedWeapon ? 'rgba(30, 41, 59, 0.95)' : 'rgba(239, 68, 68, 0.88)';
       }
       syncRunOrEngineButton();
     }
@@ -414,6 +578,7 @@
       const obstacles = [
         { x: mainHouse.x, y: mainHouse.y, w: mainHouse.w, d: mainHouse.d },
         { x: gasStation.x, y: gasStation.y, w: gasStation.w, d: gasStation.d },
+        { x: gunShop.x, y: gunShop.y, w: gunShop.w, d: gunShop.d },
         ...buildings,
         ...kiosks
       ];
@@ -499,11 +664,15 @@
         p.kx = Math.max(INT_MIN + 0.3, Math.min(INT_MAX - 0.3, p.kx));
         p.ky = Math.max(INT_MIN + 0.3, Math.min(INT_MAX - 0.3, p.ky));
         p.x = p.kx; p.y = p.ky;
+      } else if (loc === 'gunshop') {
+        p.wx = Math.max(INT_MIN + 0.3, Math.min(INT_MAX - 0.3, p.wx));
+        p.wy = Math.max(INT_MIN + 0.3, Math.min(INT_MAX - 0.3, p.wy));
+        p.x = p.wx; p.y = p.wy;
       }
     }
 
     function normalizeState() {
-      if (loc === 'house' || loc === 'kiosk') {
+      if (loc === 'house' || loc === 'kiosk' || loc === 'gunshop') {
         p.inCar = false;
         onBike = false;
       } else if (loc === 'street') {
@@ -611,12 +780,15 @@
         shiftEarned,
         activeKioskIdx,
         jobMission,
+        ownedWeapons: ownedWeapons.slice(),
+        equippedWeapon,
         player: {
           x: p.x, y: p.y,
           sx: p.sx, sy: p.sy,
           gx: p.gx, gy: p.gy,
           hx: p.hx, hy: p.hy,
           kx: p.kx, ky: p.ky,
+          wx: p.wx, wy: p.wy,
           inCar: p.inCar,
           carriedCanister: p.carriedCanister !== null ? clampLiters(p.carriedCanister, CANISTER_MAX_LITERS) : null
         },
@@ -697,6 +869,14 @@
         jobMission = null;
       }
 
+      if (Array.isArray(data.ownedWeapons)) {
+        const validIds = new Set(WEAPON_CATALOG.map(w => w.id));
+        ownedWeapons = Array.from(new Set(data.ownedWeapons.filter(id => validIds.has(id))));
+      }
+      equippedWeapon = (typeof data.equippedWeapon === 'string' && ownedWeapons.includes(data.equippedWeapon))
+        ? data.equippedWeapon
+        : null;
+
       if (data.player) {
         if (typeof data.player.sx === 'number') p.sx = data.player.sx;
         else if (typeof data.player.x === 'number' && loc === 'street') p.sx = data.player.x;
@@ -712,6 +892,8 @@
         if (typeof data.player.hy === 'number') p.hy = data.player.hy;
         if (typeof data.player.kx === 'number') p.kx = data.player.kx;
         if (typeof data.player.ky === 'number') p.ky = data.player.ky;
+        if (typeof data.player.wx === 'number') p.wx = data.player.wx;
+        if (typeof data.player.wy === 'number') p.wy = data.player.wy;
 
         if (typeof data.player.inCar === 'boolean') p.inCar = data.player.inCar;
         p.carriedCanister = typeof data.player.carriedCanister === 'number'
@@ -777,6 +959,7 @@
       if (loc === 'house') label.textContent = '🏠 Киев: Дом';
       else if (loc === 'garage') label.textContent = '🚗 Киев: Гараж';
       else if (loc === 'kiosk') label.textContent = '🌯 Ларёк: Смена';
+      else if (loc === 'gunshop') label.textContent = '🔫 Оружейный';
       else label.textContent = '🧱 Киев: Район';
     }
 
@@ -831,7 +1014,6 @@
         setMsg('💾 Прогресс загружен');
       }
     }
-
     function getGameClockInfo() {
       const totalMinutes = Math.floor(dayProgress * 24 * 60) % (24 * 60);
       const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
@@ -908,7 +1090,6 @@
       return { rightX, rightY, fwdX, fwdY, sinP: Math.sin(camPitch), cosP: Math.cos(camPitch) };
     }
 
-    // zPx — уже экранная высота в пикселях (без повторного умножения на camZoom)
     function project3D(x, y, zPx = 0, basis = null) {
       const b = basis || getCamBasis();
       const sc = getScale();
@@ -1272,6 +1453,7 @@
     const doorMenu = document.getElementById('doorMenu');
     const garageExitMenu = document.getElementById('garageExitMenu');
     const kioskMenu = document.getElementById('kioskMenu');
+    const gunShopMenu = document.getElementById('gunShopMenu');
     const carInvMenu = document.getElementById('carInvMenu');
     const garageMenu = document.getElementById('garageMenu');
     const enterHouseBtn = document.getElementById('enterHouse');
@@ -1282,8 +1464,52 @@
       doorMenu.style.display = 'none';
       garageExitMenu.style.display = 'none';
       kioskMenu.style.display = 'none';
+      gunShopMenu.style.display = 'none';
       carInvMenu.style.display = 'none';
       garageMenu.style.display = 'none';
+      closeWeaponPicker();
+    }
+
+    function renderGunShopMenu() {
+      const list = document.getElementById('gunShopList');
+      document.getElementById('gunShopTitle').textContent = `🔫 Оружейный магазин • Баланс: ${money} ₴`;
+      list.innerHTML = '';
+
+      for (const w of WEAPON_CATALOG) {
+        const alreadyOwned = ownedWeapons.includes(w.id);
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn';
+        btn.innerHTML = `${getWeaponSvg(w.id, 22)}<span>${w.name} — ${alreadyOwned ? 'Куплено' : w.price + ' ₴'}</span>`;
+        btn.onclick = () => {
+          if (alreadyOwned) {
+            equippedWeapon = w.id;
+            syncActionButtonMode();
+            setMsg(`Выбрано: ${w.name}`);
+            saveGameProgress();
+            renderGunShopMenu();
+            return;
+          }
+          if (money < w.price) {
+            setMsg(`Не хватает ₴: «${w.name}» стоит ${w.price} ₴`);
+            return;
+          }
+          money -= w.price;
+          ownedWeapons.push(w.id);
+          equippedWeapon = w.id;
+          syncHud();
+          renderGunShopMenu();
+          setMsg(`🔫 Куплено: ${w.name} (-${w.price} ₴). Зажми удар для смены`);
+          saveGameProgress();
+        };
+        list.appendChild(btn);
+      }
+    }
+
+    function openGunShopMenu() {
+      closeAllMenus();
+      renderGunShopMenu();
+      gunShopMenu.style.display = 'block';
+      setMsg('Подойди к витрине или выбери оружие в меню');
     }
 
     function startJobMission(type, kioskIdx) {
@@ -1577,6 +1803,8 @@
         p.hx = p.x; p.hy = p.y;
       } else if (prevLoc === 'kiosk') {
         p.kx = p.x; p.ky = p.y;
+      } else if (prevLoc === 'gunshop') {
+        p.wx = p.x; p.wy = p.y;
       }
 
       loc = nextLoc;
@@ -1592,6 +1820,12 @@
         p.hx = 0; p.hy = 1.5;
         label.textContent = '🏠 Киев: Дом';
         setMsg('Ты в доме. Подойди к выходу и жми ДЕЙСТВИЕ');
+      } else if (loc === 'gunshop') {
+        p.inCar = false;
+        onBike = false;
+        p.wx = 0; p.wy = 1.8;
+        label.textContent = '🔫 Оружейный';
+        setMsg('Ты в оружейном магазине. Подойди к 🔫 ВИТРИНЕ или выходу');
       } else if (loc === 'kiosk') {
         p.inCar = false;
         onBike = false;
@@ -1651,8 +1885,15 @@
           p.inCar = false;
           onBike = false;
           const k = kiosks[activeKioskIdx] || kiosks[0];
-          const baseX = prevLoc === 'kiosk' ? k.x + k.w / 2 : mainHouse.doorX;
-          const baseY = prevLoc === 'kiosk' ? k.y + k.d + 0.8 : mainHouse.doorY + 1.1;
+          let baseX = mainHouse.doorX;
+          let baseY = mainHouse.doorY + 1.1;
+          if (prevLoc === 'kiosk') {
+            baseX = k.x + k.w / 2;
+            baseY = k.y + k.d + 0.8;
+          } else if (prevLoc === 'gunshop') {
+            baseX = gunShop.x + gunShop.w / 2;
+            baseY = gunShop.y + gunShop.d + 0.8;
+          }
           const spot = findFreeSpotInZone('street', baseX, baseY, 0.25, WORLD_MIN + 1, WORLD_MAX - 1);
           p.sx = spot.x;
           p.sy = spot.y;
@@ -1671,7 +1912,6 @@
       syncHud();
       saveGameProgress();
     }
-
     enterHouseBtn.onclick = () => setLocation('house');
     enterGarageBtn.onclick = () => setLocation('garage');
     exitGarageWithCarBtn.onclick = () => setLocation('street', { withCar: true });
@@ -1680,6 +1920,7 @@
     document.getElementById('closeDoorMenu').onclick = closeAllMenus;
     document.getElementById('closeGarageExitMenu').onclick = closeAllMenus;
     document.getElementById('closeKioskMenu').onclick = closeAllMenus;
+    document.getElementById('closeGunShopMenu').onclick = closeAllMenus;
     document.getElementById('closeCarInv').onclick = closeAllMenus;
     document.getElementById('closeGarageMenu').onclick = closeAllMenus;
 
@@ -1740,6 +1981,9 @@
 
     cv.addEventListener('pointerdown', (e) => {
       requestBestFullscreen();
+      if (weaponPickerOpen) {
+        closeWeaponPicker();
+      }
       canvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
       if (canvasPointers.size >= 2) {
@@ -1830,6 +2074,23 @@
       syncActionButtonMode();
     }
 
+    function triggerCombatUse() {
+      const w = equippedWeapon ? getWeaponById(equippedWeapon) : null;
+      p.punchTime = Date.now() + 240;
+      attackFxUntil = Date.now() + 240;
+      attackFxKind = w ? w.id : 'fist';
+
+      if (!w) {
+        setMsg('👊 Блочный хук справа!');
+      } else if (w.kind === 'melee' || w.kind === 'blade') {
+        setMsg(`⚡ ${w.verb}!`);
+      } else if (w.kind === 'rifle') {
+        setMsg(`💥 ${w.verb} (очередь)!`);
+      } else {
+        setMsg(`🔫 ${w.verb}!`);
+      }
+    }
+
     punchBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       requestBestFullscreen();
@@ -1837,17 +2098,37 @@
         setBrakeState(true);
         return;
       }
-      if (loc !== 'street') return;
-      p.punchTime = Date.now() + 220;
-      setMsg('👊 Блочный хук справа!');
+      if (loc === 'kiosk') return;
+
+      holdTriggered = false;
+      clearTimeout(holdTimer);
+      if (ownedWeapons.length > 0) {
+        holdTimer = setTimeout(() => {
+          holdTriggered = true;
+          weaponPickerOpen = !weaponPickerOpen;
+          renderWeaponPicker();
+        }, 320);
+      }
     });
 
-    const releasePunchOrBrake = () => {
+    punchBtn.addEventListener('pointerup', (e) => {
+      e.preventDefault();
+      clearTimeout(holdTimer);
+      if (brakeHeld) {
+        setBrakeState(false);
+        return;
+      }
+      if (!holdTriggered && !weaponPickerOpen && loc !== 'kiosk') {
+        triggerCombatUse();
+      }
+      holdTriggered = false;
+    });
+
+    punchBtn.addEventListener('pointercancel', () => {
+      clearTimeout(holdTimer);
+      holdTriggered = false;
       if (brakeHeld) setBrakeState(false);
-    };
-    punchBtn.addEventListener('pointerup', releasePunchOrBrake);
-    punchBtn.addEventListener('pointercancel', releasePunchOrBrake);
-    punchBtn.addEventListener('pointerleave', releasePunchOrBrake);
+    });
 
     document.getElementById('act').onclick = () => {
       requestBestFullscreen();
@@ -1856,6 +2137,19 @@
       if (loc === 'house') {
         if (Math.hypot(p.x - 0, p.y - 3.2) < 1.8) setLocation('street');
         else setMsg('Подойди к выходу внизу комнаты');
+        return;
+      }
+
+      if (loc === 'gunshop') {
+        if (Math.hypot(p.x - 0, p.y - 3.2) < 1.8) {
+          setLocation('street');
+          return;
+        }
+        if (Math.hypot(p.x - 0, p.y - (-1.6)) < 2.2) {
+          openGunShopMenu();
+        } else {
+          openGunShopMenu();
+        }
         return;
       }
 
@@ -1971,6 +2265,7 @@
       const dCar = carZone === 'street' ? Math.hypot(p.x - car.sx, p.y - car.sy) : Infinity;
       const dBike = bikeZone === 'street' ? Math.hypot(p.x - bike.sx, p.y - bike.sy) : Infinity;
       const dGas = Math.hypot(p.x - (gasStation.x + gasStation.w / 2), p.y - (gasStation.y + gasStation.d / 2));
+      const dGun = Math.hypot(p.x - (gunShop.x + gunShop.w / 2), p.y - (gunShop.y + gunShop.d / 2));
       const nearKioskIdx = kiosks.findIndex(k => Math.hypot(p.x - (k.x + k.w / 2), p.y - (k.y + k.d / 2)) < 2.2);
       const dMission = jobMission ? Math.hypot(p.x - jobMission.targetX, p.y - jobMission.targetY) : Infinity;
 
@@ -2069,6 +2364,8 @@
         }
         syncHud();
         saveGameProgress();
+      } else if (dGun < 2.4) {
+        setLocation('gunshop');
       } else if (dDoor < 1.8) {
         openDoorMenuForFoot();
       } else if (bikeZone === 'street' && dBike < 1.8) {
@@ -2083,7 +2380,7 @@
       } else if (nearKioskIdx >= 0) {
         openKioskMenu(nearKioskIdx);
       } else {
-        setMsg('Подойди к двери дома, АЗС ⛽, ларьку 🌯 или авто 🚗');
+        setMsg('Подойди к двери дома, АЗС ⛽, магазину 🔫, ларьку 🌯 или авто 🚗');
       }
     };
 
@@ -2207,6 +2504,7 @@
         else if (loc === 'garage') { p.gx = p.x; p.gy = p.y; }
         else if (loc === 'house') { p.hx = p.x; p.hy = p.y; }
         else if (loc === 'kiosk') { p.kx = p.x; p.ky = p.y; }
+        else if (loc === 'gunshop') { p.wx = p.x; p.wy = p.y; }
       }
 
       cam.x += (p.x - cam.x) * 0.18;
@@ -2245,6 +2543,15 @@
           ctx.font = `bold ${Math.max(8, Math.round(11 * camZoom))}px sans-serif`;
           ctx.textAlign = 'center';
           ctx.fillText('⛽ АЗС', gPos.sx, gPos.sy);
+        });
+
+        enqueue(gunShop.x + gunShop.w / 2, gunShop.y + gunShop.d / 2, () => {
+          drawBlock(gunShop.x, gunShop.y, gunShop.w, gunShop.d, gunShop.h, '#cbd5e1', '#475569', '#334155');
+          const wPos = iso(gunShop.x + gunShop.w / 2, gunShop.y + gunShop.d / 2, (gunShop.h + 6) * camZoom);
+          ctx.fillStyle = '#fca5a5';
+          ctx.font = `bold ${Math.max(8, Math.round(11 * camZoom))}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText('🔫 ОРУЖЕЙНЫЙ', wPos.sx, wPos.sy);
         });
 
         for (const k of kiosks) {
@@ -2291,9 +2598,9 @@
         if (carZone === 'street') {
           enqueue(car.sx, car.sy, () => drawCarAt(car.sx, car.sy, car.angle));
         }
-      } else if (loc === 'house' || loc === 'garage' || loc === 'kiosk') {
-        const floorColor = loc === 'house' ? '#334155' : (loc === 'garage' ? '#27272a' : '#3b2f2f');
-        const wallColor = loc === 'house' ? '#94a3b8' : (loc === 'garage' ? '#71717a' : '#d97706');
+      } else if (loc === 'house' || loc === 'garage' || loc === 'kiosk' || loc === 'gunshop') {
+        const floorColor = loc === 'house' ? '#334155' : (loc === 'garage' ? '#27272a' : (loc === 'gunshop' ? '#1e293b' : '#3b2f2f'));
+        const wallColor = loc === 'house' ? '#94a3b8' : (loc === 'garage' ? '#71717a' : (loc === 'gunshop' ? '#64748b' : '#d97706'));
 
         drawBlock(-4, -4, 8, 8, 4, floorColor, '#1e293b', '#0f172a', false);
         ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
@@ -2334,9 +2641,14 @@
             drawBlock(-2.5, -2.5, 2.2, 1.4, 10, '#f8fafc', '#cbd5e1', '#94a3b8');
             drawBlock(-2.4, -2.4, 0.6, 1.2, 12, '#fbbf24', '#d97706', '#b45309');
           });
+        } else if (loc === 'gunshop') {
+          enqueue(0, -1.6, () => {
+            drawBlock(-1.6, -2.3, 3.2, 1.4, 14, '#475569', '#334155', '#1e293b');
+            drawTableLabel(0, -1.6, '🔫 ВИТРИНА (ДЕЙСТВИЕ)');
+          });
         } else if (loc === 'garage') {
           enqueue(2.5, -1.5, () => {
-            drawBlock(1.6, -2.6, 1.8, 2.2, 14, '#94a3b4', '#475569', '#334155');
+            drawBlock(1.6, -2.6, 1.8, 2.2, 14, '#94a3b8', '#475569', '#334155');
             const shelfPos = iso(2.5, -1.5, 18 * camZoom);
             ctx.fillStyle = '#fde047';
             ctx.font = `bold ${Math.max(8, Math.round(10 * camZoom))}px sans-serif`;
@@ -2381,6 +2693,11 @@
         const isMoving = mag > 0.002;
         const punching = now < p.punchTime;
         const runningNow = mode === 'foot' && runHeld && energy > 0.2 && isMoving;
+        const wObj = equippedWeapon ? getWeaponById(equippedWeapon) : null;
+        const roleLabel = loc === 'kiosk'
+          ? 'Повар'
+          : (mode === 'bike' ? 'Велик' : (wObj ? wObj.name : (runningNow ? 'Бег' : '')));
+
         enqueue(p.x, p.y, () => {
           drawPerson(
             p.x,
@@ -2388,8 +2705,15 @@
             isMoving,
             punching,
             loc === 'kiosk' ? '#ea580c' : (mode === 'bike' ? '#16a34a' : (runningNow ? '#0284c7' : '#0f172a')),
-            loc === 'kiosk' ? 'Повар' : (mode === 'bike' ? 'Велик' : (runningNow ? 'Бег' : ''))
+            roleLabel
           );
+          if (now < attackFxUntil && (attackFxKind === 'pistol' || attackFxKind === 'shotgun' || attackFxKind === 'rifle')) {
+            const mPos = iso(p.x + 0.35, p.y - 0.15, 22 * camZoom);
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(mPos.sx, mPos.sy, Math.max(3, 6 * camZoom), 0, Math.PI * 2);
+            ctx.fill();
+          }
         });
       }
 
