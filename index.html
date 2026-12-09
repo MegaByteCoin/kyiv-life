@@ -109,7 +109,7 @@
   </div>
 
   <div id="msg" class="msg-box">
-    Веди пальцем/мышью по экрану для обзора • ДЕЙСТВИЕ у объектов
+    1 палец — обзор • 2 пальца — зум • ДЕЙСТВИЕ у объектов
   </div>
 
   <div id="doorMenu" class="panel-box">
@@ -235,7 +235,16 @@
     }
     resize();
 
-    const SCALE = 38;
+    const BASE_SCALE = 38;
+    // zoom = 1.0 — базовый вид; 1.18 — минимальное приближение; 0.42 — отдаление на ~5-6 экранов
+    const MIN_ZOOM = 0.42;
+    const MAX_ZOOM = 1.18;
+    let camZoom = 1.0;
+
+    function getScale() {
+      return BASE_SCALE * camZoom;
+    }
+
     const WORLD_MIN = -125;
     const WORLD_MAX = 125;
     const INT_MIN = -3.3;
@@ -271,7 +280,9 @@
 
     let camYaw = Math.PI / 4;
     let camPitch = 0.62;
+    const canvasPointers = new Map();
     const camDrag = { active: false, pointerId: null, lastX: 0, lastY: 0 };
+    let pinchLastDist = null;
 
     let cookStep = 'none';
     let shiftEarned = 0;
@@ -580,6 +591,7 @@
         rimStyleIdx,
         camYaw,
         camPitch,
+        camZoom,
         cookStep,
         shiftEarned,
         activeKioskIdx,
@@ -660,6 +672,7 @@
       if (typeof data.rimStyleIdx === 'number') rimStyleIdx = data.rimStyleIdx;
       if (typeof data.camYaw === 'number') camYaw = data.camYaw;
       if (typeof data.camPitch === 'number') camPitch = Math.max(0.28, Math.min(1.38, data.camPitch));
+      if (typeof data.camZoom === 'number') camZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, data.camZoom));
       if (typeof data.cookStep === 'string') cookStep = data.cookStep;
       if (typeof data.shiftEarned === 'number') shiftEarned = data.shiftEarned;
       if (typeof data.activeKioskIdx === 'number') activeKioskIdx = Math.max(0, Math.min(kiosks.length - 1, data.activeKioskIdx));
@@ -882,14 +895,15 @@
 
     function project3D(x, y, zPx = 0, basis = null) {
       const b = basis || getCamBasis();
+      const sc = getScale();
       const vx = x - cam.x;
       const vy = y - cam.y;
       const camRight = vx * b.rightX + vy * b.rightY;
       const camForward = vx * b.fwdX + vy * b.fwdY;
-      const zWorld = zPx / SCALE;
+      const zWorld = (zPx * camZoom) / sc;
       return {
-        sx: cv.width / 2 + camRight * SCALE,
-        sy: cv.height / 2 - (camForward * b.sinP + zWorld * b.cosP) * SCALE,
+        sx: cv.width / 2 + camRight * sc,
+        sy: cv.height / 2 - (camForward * b.sinP + zWorld * b.cosP) * sc,
         depth: camForward
       };
     }
@@ -914,11 +928,11 @@
       ctx.stroke();
     }
 
-    // Отрисовка цельного объёмного прямоугольника без просвечивания граней
     function drawSolidWorldBox(worldCorners, h, topC, leftC, rightC, voxelDetail = false) {
       const basis = getCamBasis();
+      const scaledH = h * camZoom;
       const bot = worldCorners.map(pt => project3D(pt.x, pt.y, 0, basis));
-      const top = worldCorners.map(pt => project3D(pt.x, pt.y, h, basis));
+      const top = worldCorners.map(pt => project3D(pt.x, pt.y, scaledH, basis));
 
       const faces = [];
       for (let i = 0; i < 4; i++) {
@@ -926,7 +940,7 @@
         const b = worldCorners[(i + 1) % 4];
         const midX = (a.x + b.x) / 2;
         const midY = (a.y + b.y) / 2;
-        const faceDepth = project3D(midX, midY, h / 2, basis).depth;
+        const faceDepth = project3D(midX, midY, scaledH / 2, basis).depth;
         faces.push({
           idx: i,
           depth: faceDepth,
@@ -934,7 +948,6 @@
         });
       }
 
-      // Сначала рисуем дальние грани, затем ближние
       faces.sort((f1, f2) => f2.depth - f1.depth);
 
       for (const f of faces) {
@@ -943,16 +956,15 @@
         drawVoxelFace([bot[i], bot[next], top[next], top[i]], f.color);
       }
 
-      // Поэтажная сетка поверх непрозрачных граней
-      if (voxelDetail && h >= 14) {
+      if (voxelDetail && scaledH >= 10) {
         ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
         ctx.lineWidth = 1;
-        const rows = Math.max(1, Math.floor(h / 14));
+        const rows = Math.max(1, Math.floor(scaledH / 14));
         for (const f of faces) {
           const i = f.idx;
           const next = (i + 1) % 4;
           for (let r = 1; r < rows; r++) {
-            const zRow = (r / rows) * h;
+            const zRow = (r / rows) * scaledH;
             const pA = project3D(worldCorners[i].x, worldCorners[i].y, zRow, basis);
             const pB = project3D(worldCorners[next].x, worldCorners[next].y, zRow, basis);
             ctx.beginPath();
@@ -963,7 +975,6 @@
         }
       }
 
-      // Верхняя крышка всегда поверх всех стен
       drawVoxelFace(top, topC);
     }
 
@@ -994,14 +1005,14 @@
     }
 
     function drawTableLabel(x, y, text) {
-      const pos = iso(x, y, 16);
-      ctx.font = 'bold 10px sans-serif';
+      const pos = iso(x, y, 16 * camZoom);
+      ctx.font = `bold ${Math.max(8, Math.round(10 * camZoom))}px sans-serif`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
-      ctx.strokeText(text, pos.sx, pos.sy - 4);
+      ctx.strokeText(text, pos.sx, pos.sy - 4 * camZoom);
       ctx.fillStyle = '#090d16';
-      ctx.fillText(text, pos.sx, pos.sy - 4);
+      ctx.fillText(text, pos.sx, pos.sy - 4 * camZoom);
     }
 
     function drawCarAt(x, y, ang = 0) {
@@ -1017,9 +1028,9 @@
           const f = localToWorld(0.66, side);
           const tip1 = localToWorld(2.2, side - 0.35);
           const tip2 = localToWorld(2.2, side + 0.35);
-          const pf = iso(f.x, f.y, 6);
-          const pt1 = iso(tip1.x, tip1.y, 1);
-          const pt2 = iso(tip2.x, tip2.y, 1);
+          const pf = iso(f.x, f.y, 6 * camZoom);
+          const pt1 = iso(tip1.x, tip1.y, 1 * camZoom);
+          const pt2 = iso(tip2.x, tip2.y, 1 * camZoom);
 
           ctx.fillStyle = 'rgba(253, 224, 71, 0.2)';
           ctx.beginPath();
@@ -1050,72 +1061,74 @@
 
       const hl1 = localToWorld(0.66, -0.24);
       const hl2 = localToWorld(0.66, 0.24);
-      const p1 = iso(hl1.x, hl1.y, 7);
-      const p2 = iso(hl2.x, hl2.y, 7);
+      const p1 = iso(hl1.x, hl1.y, 7 * camZoom);
+      const p2 = iso(hl2.x, hl2.y, 7 * camZoom);
+      const wMark = Math.max(2, 5 * camZoom);
+      const hMark = Math.max(2, 4 * camZoom);
       ctx.fillStyle = car.lightsOn ? '#fef08a' : '#ca8a04';
-      ctx.fillRect(p1.sx - 2.5, p1.sy - 2, 5, 4);
-      ctx.fillRect(p2.sx - 2.5, p2.sy - 2, 5, 4);
+      ctx.fillRect(p1.sx - wMark / 2, p1.sy - hMark / 2, wMark, hMark);
+      ctx.fillRect(p2.sx - wMark / 2, p2.sy - hMark / 2, wMark, hMark);
 
       const blinkOn = Math.floor(Date.now() / 260) % 2 === 0;
       const rearL = localToWorld(-0.66, -0.26);
       const rearR = localToWorld(-0.66, 0.26);
-      const prL = iso(rearL.x, rearL.y, 7);
-      const prR = iso(rearR.x, rearR.y, 7);
+      const prL = iso(rearL.x, rearL.y, 7 * camZoom);
+      const prR = iso(rearR.x, rearR.y, 7 * camZoom);
 
       ctx.fillStyle = car.braking ? '#ff2a2a' : '#7f1d1d';
-      ctx.fillRect(prL.sx - 2.5, prL.sy - 2, 5, 4);
-      ctx.fillRect(prR.sx - 2.5, prR.sy - 2, 5, 4);
+      ctx.fillRect(prL.sx - wMark / 2, prL.sy - hMark / 2, wMark, hMark);
+      ctx.fillRect(prR.sx - wMark / 2, prR.sy - hMark / 2, wMark, hMark);
 
       if (blinkOn && car.turnSignal === 'left') {
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(prL.sx - 2.5, prL.sy - 7, 5, 4);
+        ctx.fillRect(prL.sx - wMark / 2, prL.sy - hMark / 2 - hMark - 1, wMark, hMark);
       }
       if (blinkOn && car.turnSignal === 'right') {
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(prR.sx - 2.5, prR.sy - 7, 5, 4);
+        ctx.fillRect(prR.sx - wMark / 2, prR.sy - hMark / 2 - hMark - 1, wMark, hMark);
       }
 
       if (Date.now() < car.hornUntil) {
-        const topPos = iso(x, y, 28);
+        const topPos = iso(x, y, 28 * camZoom);
         ctx.fillStyle = '#fde047';
-        ctx.font = 'bold 13px sans-serif';
+        ctx.font = `bold ${Math.max(9, Math.round(13 * camZoom))}px sans-serif`;
         ctx.textAlign = 'center';
-        ctx.fillText('📢 БИ-БИП!', topPos.sx, topPos.sy - 4);
+        ctx.fillText('📢 БИ-БИП!', topPos.sx, topPos.sy - 4 * camZoom);
       }
     }
 
     function drawBikeAt(x, y, ang = 0) {
       drawIsoPrism(x, y, 0.88, 0.24, 9, ang, '#4ade80', '#16a34a', '#15803d');
-      const topPos = iso(x, y, 15);
+      const topPos = iso(x, y, 15 * camZoom);
       ctx.fillStyle = '#bbf7d0';
-      ctx.font = 'bold 10px sans-serif';
+      ctx.font = `bold ${Math.max(8, Math.round(10 * camZoom))}px sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText(p.carriedCanister !== null && onBike ? '🚲+🛢️' : '🚲', topPos.sx, topPos.sy - 4);
+      ctx.fillText(p.carriedCanister !== null && onBike ? '🚲+🛢️' : '🚲', topPos.sx, topPos.sy - 4 * camZoom);
     }
 
     function drawRoads() {
       for (const r of roads) {
-        const p1 = iso(r.x, r.y, 4);
-        const p2 = iso(r.x + r.w, r.y, 4);
-        const p3 = iso(r.x + r.w, r.y + r.d, 4);
-        const p4 = iso(r.x, r.y + r.d, 4);
+        const p1 = iso(r.x, r.y, 4 * camZoom);
+        const p2 = iso(r.x + r.w, r.y, 4 * camZoom);
+        const p3 = iso(r.x + r.w, r.y + r.d, 4 * camZoom);
+        const p4 = iso(r.x, r.y + r.d, 4 * camZoom);
 
         drawVoxelFace([p1, p2, p3, p4], '#1e293b', 'rgba(148, 163, 184, 0.2)');
 
         ctx.strokeStyle = 'rgba(250, 204, 21, 0.6)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([8, 8]);
+        ctx.lineWidth = Math.max(1, 2 * camZoom);
+        ctx.setLineDash([8 * camZoom, 8 * camZoom]);
         ctx.beginPath();
         if (r.axis === 'x') {
           const midY = r.y + r.d / 2;
-          const a = iso(r.x, midY, 4);
-          const b = iso(r.x + r.w, midY, 4);
+          const a = iso(r.x, midY, 4 * camZoom);
+          const b = iso(r.x + r.w, midY, 4 * camZoom);
           ctx.moveTo(a.sx, a.sy);
           ctx.lineTo(b.sx, b.sy);
         } else {
           const midX = r.x + r.w / 2;
-          const a = iso(midX, r.y, 4);
-          const b = iso(midX, r.y + r.d, 4);
+          const a = iso(midX, r.y, 4 * camZoom);
+          const b = iso(midX, r.y + r.d, 4 * camZoom);
           ctx.moveTo(a.sx, a.sy);
           ctx.lineTo(b.sx, b.sy);
         }
@@ -1131,12 +1144,12 @@
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
       ctx.lineWidth = 1;
       for (let i = WORLD_MIN; i <= WORLD_MAX; i += 2) {
-        const a1 = iso(i, WORLD_MIN, 4);
-        const a2 = iso(i, WORLD_MAX, 4);
+        const a1 = iso(i, WORLD_MIN, 4 * camZoom);
+        const a2 = iso(i, WORLD_MAX, 4 * camZoom);
         ctx.beginPath(); ctx.moveTo(a1.sx, a1.sy); ctx.lineTo(a2.sx, a2.sy); ctx.stroke();
 
-        const b1 = iso(WORLD_MIN, i, 4);
-        const b2 = iso(WORLD_MAX, i, 4);
+        const b1 = iso(WORLD_MIN, i, 4 * camZoom);
+        const b2 = iso(WORLD_MAX, i, 4 * camZoom);
         ctx.beginPath(); ctx.moveTo(b1.sx, b1.sy); ctx.lineTo(b2.sx, b2.sy); ctx.stroke();
       }
 
@@ -1155,45 +1168,46 @@
     }
 
     function drawPerson(x, y, isMoving, punching, shirtColor, label) {
+      const z = camZoom;
       const walk = isMoving ? Math.sin(Date.now() / 110) * 0.08 : 0;
       drawBlock(x - 0.14, y - 0.08 + walk, 0.12, 0.14, 12, '#2563eb', '#1e3a8a', '#172554', false);
       drawBlock(x + 0.02, y - 0.08 - walk, 0.12, 0.14, 12, '#2563eb', '#1e3a8a', '#172554', false);
 
-      const pos = iso(x, y, 12);
+      const pos = iso(x, y, 12 * z);
       ctx.fillStyle = shirtColor;
-      ctx.fillRect(pos.sx - 7, pos.sy - 14, 14, 14);
+      ctx.fillRect(pos.sx - 7 * z, pos.sy - 14 * z, 14 * z, 14 * z);
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.5)';
       ctx.lineWidth = 1;
-      ctx.strokeRect(pos.sx - 7, pos.sy - 14, 14, 14);
+      ctx.strokeRect(pos.sx - 7 * z, pos.sy - 14 * z, 14 * z, 14 * z);
 
       ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(pos.sx - 11, pos.sy - 13 + walk * 20, 4, 11);
+      ctx.fillRect(pos.sx - 11 * z, pos.sy - (13 - walk * 20) * z, 4 * z, 11 * z);
       if (punching) {
-        ctx.fillRect(pos.sx + 7, pos.sy - 14, 12, 4);
+        ctx.fillRect(pos.sx + 7 * z, pos.sy - 14 * z, 12 * z, 4 * z);
       } else {
-        ctx.fillRect(pos.sx + 7, pos.sy - 13 - walk * 20, 4, 11);
+        ctx.fillRect(pos.sx + 7 * z, pos.sy - (13 + walk * 20) * z, 4 * z, 11 * z);
       }
 
       ctx.fillStyle = '#fcd34d';
-      ctx.fillRect(pos.sx - 6, pos.sy - 26, 12, 12);
+      ctx.fillRect(pos.sx - 6 * z, pos.sy - 26 * z, 12 * z, 12 * z);
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-      ctx.strokeRect(pos.sx - 6, pos.sy - 26, 12, 12);
+      ctx.strokeRect(pos.sx - 6 * z, pos.sy - 26 * z, 12 * z, 12 * z);
 
       ctx.fillStyle = '#334155';
-      ctx.fillRect(pos.sx - 6, pos.sy - 26, 12, 4);
+      ctx.fillRect(pos.sx - 6 * z, pos.sy - 26 * z, 12 * z, 4 * z);
 
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(pos.sx - 3, pos.sy - 20, 2, 2);
-      ctx.fillRect(pos.sx + 2, pos.sy - 20, 2, 2);
+      ctx.fillRect(pos.sx - 3 * z, pos.sy - 20 * z, Math.max(1.5, 2 * z), Math.max(1.5, 2 * z));
+      ctx.fillRect(pos.sx + 2 * z, pos.sy - 20 * z, Math.max(1.5, 2 * z), Math.max(1.5, 2 * z));
 
       const cookBadge = cookStep === 'need_wrap' ? '🥩' : (cookStep === 'ready_serve' ? '🌯' : '');
       const canBadge = p.carriedCanister !== null ? `🛢️${formatLiters(p.carriedCanister)}л` : '';
       const badge = `${cookBadge} ${canBadge}`.trim();
       if (label || badge) {
         ctx.fillStyle = '#fde047';
-        ctx.font = 'bold 10px sans-serif';
+        ctx.font = `bold ${Math.max(8, Math.round(10 * z))}px sans-serif`;
         ctx.textAlign = 'center';
-        ctx.fillText(`${label ? label + ' ' : ''}${badge}`.trim(), pos.sx, pos.sy - 32);
+        ctx.fillText(`${label ? label + ' ' : ''}${badge}`.trim(), pos.sx, pos.sy - 32 * z);
       }
     }
 
@@ -1660,16 +1674,46 @@
     runBtn.addEventListener('pointercancel', () => setRunState(false));
     runBtn.addEventListener('pointerleave', () => setRunState(false));
 
+    function getPinchDistance() {
+      const pts = Array.from(canvasPointers.values());
+      if (pts.length < 2) return null;
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+
     cv.addEventListener('pointerdown', (e) => {
       requestBestFullscreen();
-      if (camDrag.active) return;
-      camDrag.active = true;
-      camDrag.pointerId = e.pointerId;
-      camDrag.lastX = e.clientX;
-      camDrag.lastY = e.clientY;
+      canvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (canvasPointers.size >= 2) {
+        camDrag.active = false;
+        camDrag.pointerId = null;
+        pinchLastDist = getPinchDistance();
+        return;
+      }
+
+      if (!camDrag.active) {
+        camDrag.active = true;
+        camDrag.pointerId = e.pointerId;
+        camDrag.lastX = e.clientX;
+        camDrag.lastY = e.clientY;
+      }
     });
 
     window.addEventListener('pointermove', (e) => {
+      if (canvasPointers.has(e.pointerId)) {
+        canvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      if (canvasPointers.size >= 2) {
+        const dist = getPinchDistance();
+        if (dist && pinchLastDist && pinchLastDist > 1) {
+          const factor = dist / pinchLastDist;
+          camZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, camZoom * factor));
+        }
+        pinchLastDist = dist;
+        return;
+      }
+
       if (!camDrag.active || e.pointerId !== camDrag.pointerId) return;
       const dx = e.clientX - camDrag.lastX;
       const dy = e.clientY - camDrag.lastY;
@@ -1679,15 +1723,25 @@
       camPitch = Math.max(0.28, Math.min(1.38, camPitch + dy * 0.006));
     });
 
-    const endCamDrag = (e) => {
-      if (!camDrag.active) return;
-      if (!e || e.pointerId === camDrag.pointerId) {
+    const endCanvasPointer = (e) => {
+      canvasPointers.delete(e.pointerId);
+      if (canvasPointers.size < 2) {
+        pinchLastDist = null;
+      }
+      if (camDrag.active && e.pointerId === camDrag.pointerId) {
         camDrag.active = false;
         camDrag.pointerId = null;
       }
+      if (canvasPointers.size === 1 && !camDrag.active) {
+        const [remId, remPt] = Array.from(canvasPointers.entries())[0];
+        camDrag.active = true;
+        camDrag.pointerId = remId;
+        camDrag.lastX = remPt.x;
+        camDrag.lastY = remPt.y;
+      }
     };
-    window.addEventListener('pointerup', endCamDrag);
-    window.addEventListener('pointercancel', endCamDrag);
+    window.addEventListener('pointerup', endCanvasPointer);
+    window.addEventListener('pointercancel', endCanvasPointer);
 
     const jZone = document.getElementById('joyZone');
     const jStick = document.getElementById('joyStick');
@@ -2119,18 +2173,18 @@
 
         enqueue(mainHouse.x + mainHouse.w / 2, mainHouse.y + mainHouse.d / 2, () => {
           drawBlock(mainHouse.x, mainHouse.y, mainHouse.w, mainHouse.d, mainHouse.h, '#e2e8f0', '#cbd5e1', '#94a3b8');
-          const dPos = iso(mainHouse.doorX, mainHouse.doorY, 6);
+          const dPos = iso(mainHouse.doorX, mainHouse.doorY, 6 * camZoom);
           ctx.fillStyle = '#fde047';
-          ctx.font = 'bold 11px sans-serif';
+          ctx.font = `bold ${Math.max(8, Math.round(11 * camZoom))}px sans-serif`;
           ctx.textAlign = 'center';
-          ctx.fillText('🏠/🚗 ДВЕРЬ', dPos.sx, dPos.sy - 4);
+          ctx.fillText('🏠/🚗 ДВЕРЬ', dPos.sx, dPos.sy - 4 * camZoom);
         });
 
         enqueue(gasStation.x + gasStation.w / 2, gasStation.y + gasStation.d / 2, () => {
           drawBlock(gasStation.x, gasStation.y, gasStation.w, gasStation.d, gasStation.h, '#38bdf8', '#0284c7', '#0369a1');
-          const gPos = iso(gasStation.x + gasStation.w / 2, gasStation.y + gasStation.d / 2, gasStation.h + 6);
+          const gPos = iso(gasStation.x + gasStation.w / 2, gasStation.y + gasStation.d / 2, (gasStation.h + 6) * camZoom);
           ctx.fillStyle = '#fef08a';
-          ctx.font = 'bold 11px sans-serif';
+          ctx.font = `bold ${Math.max(8, Math.round(11 * camZoom))}px sans-serif`;
           ctx.textAlign = 'center';
           ctx.fillText('⛽ АЗС', gPos.sx, gPos.sy);
         });
@@ -2138,9 +2192,9 @@
         for (const k of kiosks) {
           enqueue(k.x + k.w / 2, k.y + k.d / 2, () => {
             drawBlock(k.x, k.y, k.w, k.d, 34, '#fbbf24', '#d97706', '#b45309');
-            const kPos = iso(k.x + k.w / 2, k.y + k.d / 2, 40);
+            const kPos = iso(k.x + k.w / 2, k.y + k.d / 2, 40 * camZoom);
             ctx.fillStyle = '#fef08a';
-            ctx.font = 'bold 10px sans-serif';
+            ctx.font = `bold ${Math.max(8, Math.round(10 * camZoom))}px sans-serif`;
             ctx.textAlign = 'center';
             ctx.fillText('🌯 ШАУРМА', kPos.sx, kPos.sy);
           });
@@ -2160,9 +2214,9 @@
               '#0369a1',
               false
             );
-            const topPos = iso(jobMission.targetX, jobMission.targetY, 16 + pulse * 10);
+            const topPos = iso(jobMission.targetX, jobMission.targetY, (16 + pulse * 10) * camZoom);
             ctx.fillStyle = '#fde047';
-            ctx.font = 'bold 11px sans-serif';
+            ctx.font = `bold ${Math.max(8, Math.round(11 * camZoom))}px sans-serif`;
             ctx.textAlign = 'center';
             ctx.fillText(
               `${jobMission.type === 'delivery' ? '📦 ДОСТАВКА' : '🛒 ТОВАР'} (ДЕЙСТВИЕ)`,
@@ -2187,12 +2241,12 @@
         ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
         ctx.lineWidth = 1;
         for (let i = -4; i <= 4; i += 1) {
-          const a1 = iso(i, -4, 4);
-          const a2 = iso(i, 4, 4);
+          const a1 = iso(i, -4, 4 * camZoom);
+          const a2 = iso(i, 4, 4 * camZoom);
           ctx.beginPath(); ctx.moveTo(a1.sx, a1.sy); ctx.lineTo(a2.sx, a2.sy); ctx.stroke();
 
-          const b1 = iso(-4, i, 4);
-          const b2 = iso(4, i, 4);
+          const b1 = iso(-4, i, 4 * camZoom);
+          const b2 = iso(4, i, 4 * camZoom);
           ctx.beginPath(); ctx.moveTo(b1.sx, b1.sy); ctx.lineTo(b2.sx, b2.sy); ctx.stroke();
         }
 
@@ -2204,9 +2258,9 @@
         });
 
         enqueue(0, 3.2, () => {
-          const exitPos = iso(0, 3.2, 6);
+          const exitPos = iso(0, 3.2, 6 * camZoom);
           ctx.fillStyle = '#fde047';
-          ctx.font = 'bold 12px sans-serif';
+          ctx.font = `bold ${Math.max(8, Math.round(12 * camZoom))}px sans-serif`;
           ctx.textAlign = 'center';
           ctx.fillText(
             loc === 'garage' && p.inCar
@@ -2225,9 +2279,9 @@
         } else if (loc === 'garage') {
           enqueue(2.5, -1.5, () => {
             drawBlock(1.6, -2.6, 1.8, 2.2, 14, '#94a3b4', '#475569', '#334155');
-            const shelfPos = iso(2.5, -1.5, 18);
+            const shelfPos = iso(2.5, -1.5, 18 * camZoom);
             ctx.fillStyle = '#fde047';
-            ctx.font = 'bold 10px sans-serif';
+            ctx.font = `bold ${Math.max(8, Math.round(10 * camZoom))}px sans-serif`;
             ctx.textAlign = 'center';
             ctx.fillText('🛠 ГАРАЖ / ПОЛКА (ДЕЙСТВИЕ)', shelfPos.sx, shelfPos.sy);
           });
