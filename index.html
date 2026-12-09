@@ -236,7 +236,6 @@
     resize();
 
     const BASE_SCALE = 38;
-    // zoom = 1.0 — базовый вид; 1.18 — минимальное приближение; 0.42 — отдаление на ~5-6 экранов
     const MIN_ZOOM = 0.42;
     const MAX_ZOOM = 1.18;
     let camZoom = 1.0;
@@ -290,8 +289,8 @@
     let jobMission = null;
 
     const p = {
-      x: 0, y: 0,
-      sx: 0, sy: 0,
+      x: 1.8, y: 2.6,
+      sx: 1.8, sy: 2.6,
       gx: 0, gy: 1.5,
       hx: 0, hy: 1.5,
       kx: 0, ky: 1.8,
@@ -300,8 +299,8 @@
     const cam = { x: p.x, y: p.y };
 
     const bike = {
-      x: -2.0, y: -1.2,
-      sx: -2.0, sy: -1.2,
+      x: 0.4, y: 2.8,
+      sx: 0.4, sy: 2.8,
       gx: -1.8, gy: 1.2,
       angle: 0.4
     };
@@ -316,8 +315,8 @@
     let rimStyleIdx = 0;
 
     const car = {
-      x: 1.5, y: 2.5,
-      sx: 1.5, sy: 2.5,
+      x: 2.4, y: 2.2,
+      sx: 2.4, sy: 2.2,
       gx: -0.8, gy: 0.5,
       angle: 0,
       engineOn: false, lightsOn: false, braking: false,
@@ -334,24 +333,40 @@
       extinguishers: 1
     };
 
-    const mainHouse = { x: 2.5, y: -2.5, w: 3.2, d: 2.6, h: 46, doorX: 3.5, doorY: 0.4 };
-    const gasStation = { x: -11.5, y: -2.5, w: 2.4, d: 2.0, h: 36 };
-    const kiosks = [
-      { x: -2.5, y: -1.5, w: 1.4, d: 1.4, name: 'Ларёк у двора' },
-      { x: 10.0, y: -6.0, w: 1.4, d: 1.4, name: 'Ларёк на проспекте' },
-      { x: -12.0, y: 9.0, w: 1.4, d: 1.4, name: 'Ларёк у дороги' }
-    ];
-    const buildings = [
-      { x: -5.5, y: -5.5, w: 3.5, d: 2.5, h: 95, top: '#9aa5b4', left: '#64748b', right: '#475569' },
-      { x: 7.0, y: -9.0, w: 4.5, d: 3.5, h: 110, top: '#9aa5b4', left: '#64748b', right: '#475569' },
-      { x: -15.0, y: 5.0, w: 4.0, d: 4.0, h: 85, top: '#9aa5b4', left: '#64748b', right: '#475569' },
-      { x: 12.0, y: 11.0, w: 5.0, d: 3.0, h: 100, top: '#9aa5b4', left: '#64748b', right: '#475569' }
+    // Перекрёсток в центре (0, 0): дорога по X (y: -1.8..1.8) и дорога по Y (x: -1.8..1.8)
+    const roads = [
+      { x: WORLD_MIN, y: -1.8, w: WORLD_MAX - WORLD_MIN, d: 3.6, axis: 'x' },
+      { x: -1.8, y: WORLD_MIN, w: 3.6, d: WORLD_MAX - WORLD_MIN, axis: 'y' }
     ];
 
-    const roads = [
-      { x: WORLD_MIN, y: 4.5, w: WORLD_MAX - WORLD_MIN, d: 3.2, axis: 'x' },
-      { x: -7.5, y: WORLD_MIN, w: 3.2, d: WORLD_MAX - WORLD_MIN, axis: 'y' }
+    // Ключевые интерактивные объекты рядом с центром/кварталами
+    const mainHouse = { x: 2.8, y: -6.2, w: 3.0, d: 2.6, h: 34, doorX: 4.3, doorY: -3.2 };
+    const gasStation = { x: -6.2, y: 2.8, w: 2.5, d: 2.2, h: 30 };
+    const kiosks = [
+      { x: 2.6, y: 2.6, w: 1.5, d: 1.5, name: 'Ларёк у перекрёстка' },
+      { x: -5.2, y: -5.2, w: 1.5, d: 1.5, name: 'Ларёк у квартала' },
+      { x: 8.8, y: -5.2, w: 1.5, d: 1.5, name: 'Ларёк на востоке' }
     ];
+
+    // Городская застройка от центра: 3 трёхэтажных, 2 четырёхэтажных, 4 пятиэтажных дома
+    // Высота одного этажа ~16 px
+    const FLOOR_PX = 16;
+    const buildings = [
+      // 3 трёхэтажных дома (3 этажа = 48px)
+      { floors: 3, x: 2.8,  y: -10.4, w: 3.6, d: 3.0, top: '#e2e8f0', left: '#cbd5e1', right: '#94a3b8', roof: '#b45309' },
+      { floors: 3, x: -6.8, y: -9.8,  w: 3.8, d: 3.2, top: '#fef3c7', left: '#fde68a', right: '#d97706', roof: '#991b1b' },
+      { floors: 3, x: -10.6, y: 2.8,  w: 3.4, d: 3.6, top: '#e0f2fe', left: '#bae6fd', right: '#7dd3fc', roof: '#1e3a8a' },
+
+      // 2 четырёхэтажных дома (4 этажа = 64px)
+      { floors: 4, x: 7.6,  y: -10.8, w: 4.2, d: 3.6, top: '#f1f5f9', left: '#cbd5e1', right: '#64748b', roof: '#334155' },
+      { floors: 4, x: 3.0,  y: 7.4,   w: 4.0, d: 3.8, top: '#ffedd5', left: '#fed7aa', right: '#ea580c', roof: '#431407' },
+
+      // 4 пятиэтажных дома (5 этажей = 80px)
+      { floors: 5, x: -12.4, y: -11.4, w: 4.6, d: 4.2, top: '#cbd5e1', left: '#94a3b8', right: '#475569', roof: '#1e293b' },
+      { floors: 5, x: 8.6,   y: 2.8,   w: 4.6, d: 4.2, top: '#e2e8f0', left: '#94a3b8', right: '#475569', roof: '#0f172a' },
+      { floors: 5, x: -11.4, y: 8.4,   w: 4.8, d: 4.4, top: '#dbeafe', left: '#93c5fd', right: '#3b82f6', roof: '#172554' },
+      { floors: 5, x: 8.8,   y: 8.4,   w: 4.8, d: 4.4, top: '#f3e8ff', left: '#d8b4fe', right: '#7e22ce', roof: '#3b0764' }
+    ].map(b => ({ ...b, h: b.floors * FLOOR_PX }));
 
     const punchBtn = document.getElementById('punch');
     const runBtn = document.getElementById('runBtn');
@@ -433,7 +448,7 @@
           }
         }
       }
-      return { x: 0.4, y: 1.6 };
+      return { x: 1.8, y: 2.6 };
     }
 
     function syncActiveSceneCoordinates() {
@@ -928,7 +943,7 @@
       ctx.stroke();
     }
 
-    function drawSolidWorldBox(worldCorners, h, topC, leftC, rightC, voxelDetail = false) {
+    function drawSolidWorldBox(worldCorners, h, topC, leftC, rightC, voxelDetail = false, floorsCount = 0) {
       const basis = getCamBasis();
       const scaledH = h * camZoom;
       const bot = worldCorners.map(pt => project3D(pt.x, pt.y, 0, basis));
@@ -957,12 +972,14 @@
       }
 
       if (voxelDetail && scaledH >= 10) {
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
-        ctx.lineWidth = 1;
-        const rows = Math.max(1, Math.floor(scaledH / 14));
+        const rows = floorsCount > 0 ? floorsCount : Math.max(1, Math.floor(scaledH / 14));
         for (const f of faces) {
           const i = f.idx;
           const next = (i + 1) % 4;
+
+          // Горизонтальные межэтажные пояса
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.42)';
+          ctx.lineWidth = Math.max(1, 1.3 * camZoom);
           for (let r = 1; r < rows; r++) {
             const zRow = (r / rows) * scaledH;
             const pA = project3D(worldCorners[i].x, worldCorners[i].y, zRow, basis);
@@ -972,10 +989,52 @@
             ctx.lineTo(pB.sx, pB.sy);
             ctx.stroke();
           }
+
+          // Окошки на каждом этаже
+          const cols = 3;
+          for (let r = 0; r < rows; r++) {
+            const zMid = ((r + 0.52) / rows) * scaledH;
+            const winH = Math.max(1.5, (scaledH / rows) * 0.34);
+            for (let c = 1; c <= cols; c++) {
+              const t = c / (cols + 1);
+              const wx = worldCorners[i].x + (worldCorners[next].x - worldCorners[i].x) * t;
+              const wy = worldCorners[i].y + (worldCorners[next].y - worldCorners[i].y) * t;
+              const pW = project3D(wx, wy, zMid, basis);
+              const wSize = Math.max(1.5, 3.2 * camZoom);
+              ctx.fillStyle = (r + c) % 4 === 0 ? 'rgba(253, 224, 71, 0.72)' : 'rgba(15, 23, 42, 0.58)';
+              ctx.fillRect(pW.sx - wSize / 2, pW.sy - winH / 2, wSize, winH);
+            }
+          }
         }
       }
 
       drawVoxelFace(top, topC);
+    }
+
+    function drawBuilding(b) {
+      const cPts = [
+        { x: b.x, y: b.y },
+        { x: b.x + b.w, y: b.y },
+        { x: b.x + b.w, y: b.y + b.d },
+        { x: b.x, y: b.y + b.d }
+      ];
+      drawSolidWorldBox(cPts, b.h, b.top, b.left, b.right, true, b.floors);
+
+      // Аккуратный парапет / крыша сверху
+      const inset = 0.22;
+      const roofPts = [
+        { x: b.x + inset, y: b.y + inset },
+        { x: b.x + b.w - inset, y: b.y + inset },
+        { x: b.x + b.w - inset, y: b.y + b.d - inset },
+        { x: b.x + inset, y: b.y + b.d - inset }
+      ];
+      drawSolidWorldBox(roofPts, 4, b.roof || '#334155', b.right, b.left, false, 0);
+
+      const badgePos = iso(b.x + b.w / 2, b.y + b.d / 2, (b.h + 10) * camZoom);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = `bold ${Math.max(8, Math.round(9.5 * camZoom))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`${b.floors} эт.`, badgePos.sx, badgePos.sy);
     }
 
     function drawIsoPrism(cx, cy, w, d, h, ang, topC, leftC, rightC) {
@@ -1115,7 +1174,7 @@
 
         drawVoxelFace([p1, p2, p3, p4], '#1e293b', 'rgba(148, 163, 184, 0.2)');
 
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.6)';
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
         ctx.lineWidth = Math.max(1, 2 * camZoom);
         ctx.setLineDash([8 * camZoom, 8 * camZoom]);
         ctx.beginPath();
@@ -1135,6 +1194,13 @@
         ctx.stroke();
         ctx.setLineDash([]);
       }
+
+      // Разметка центра перекрёстка (0, 0)
+      const c1 = iso(-1.8, -1.8, 4.2 * camZoom);
+      const c2 = iso(1.8, -1.8, 4.2 * camZoom);
+      const c3 = iso(1.8, 1.8, 4.2 * camZoom);
+      const c4 = iso(-1.8, 1.8, 4.2 * camZoom);
+      drawVoxelFace([c1, c2, c3, c4], '#334155', 'rgba(250, 204, 21, 0.45)');
     }
 
     function drawGroundGrid() {
@@ -1231,11 +1297,11 @@
     function startJobMission(type, kioskIdx) {
       const originK = kiosks[kioskIdx] || kiosks[0];
       const candidates = [
-        { x: 4.2, y: 5.5, name: 'двору у дороги' },
-        { x: -6.2, y: 1.5, name: 'перекрёстку' },
-        { x: 2.0, y: -6.8, name: 'северному кварталу' },
-        { x: -10.5, y: -6.5, name: 'западной стороне' },
-        { x: 8.5, y: 8.5, name: 'южному району' }
+        { x: 0.0, y: 0.0, name: 'центральному перекрёстку' },
+        { x: 0.0, y: -4.2, name: 'северному выезду' },
+        { x: -4.2, y: 0.0, name: 'западному выезду' },
+        { x: 5.5, y: 0.0, name: 'восточному проезду' },
+        { x: 0.0, y: 5.5, name: 'южному проезду' }
       ];
       const chosen = candidates[Math.floor(Math.random() * candidates.length)];
       const spot = findFreeSpotInZone('street', chosen.x, chosen.y, 0.4, WORLD_MIN + 1, WORLD_MAX - 1);
@@ -1572,7 +1638,7 @@
         if (shouldDriveOut) {
           carZone = 'street';
           onBike = false;
-          const spot = findFreeSpotInZone('street', mainHouse.doorX, mainHouse.doorY + 1.4, 0.55, WORLD_MIN + 1, WORLD_MAX - 1);
+          const spot = findFreeSpotInZone('street', mainHouse.doorX, mainHouse.doorY + 1.1, 0.55, WORLD_MIN + 1, WORLD_MAX - 1);
           car.sx = spot.x;
           car.sy = spot.y;
           p.sx = car.sx;
@@ -1582,7 +1648,7 @@
         } else if (prevLoc === 'garage' && onBike && bikeZone === 'garage') {
           bikeZone = 'street';
           p.inCar = false;
-          const spot = findFreeSpotInZone('street', mainHouse.doorX - 1.0, mainHouse.doorY + 1.2, 0.3, WORLD_MIN + 1, WORLD_MAX - 1);
+          const spot = findFreeSpotInZone('street', mainHouse.doorX - 0.9, mainHouse.doorY + 1.0, 0.3, WORLD_MIN + 1, WORLD_MAX - 1);
           bike.sx = spot.x;
           bike.sy = spot.y;
           p.sx = bike.sx;
@@ -2167,7 +2233,7 @@
 
         for (const b of buildings) {
           enqueue(b.x + b.w / 2, b.y + b.d / 2, () => {
-            drawBlock(b.x, b.y, b.w, b.d, b.h, b.top, b.left, b.right);
+            drawBuilding(b);
           });
         }
 
@@ -2191,8 +2257,8 @@
 
         for (const k of kiosks) {
           enqueue(k.x + k.w / 2, k.y + k.d / 2, () => {
-            drawBlock(k.x, k.y, k.w, k.d, 34, '#fbbf24', '#d97706', '#b45309');
-            const kPos = iso(k.x + k.w / 2, k.y + k.d / 2, 40 * camZoom);
+            drawBlock(k.x, k.y, k.w, k.d, 26, '#fbbf24', '#d97706', '#b45309');
+            const kPos = iso(k.x + k.w / 2, k.y + k.d / 2, 32 * camZoom);
             ctx.fillStyle = '#fef08a';
             ctx.font = `bold ${Math.max(8, Math.round(10 * camZoom))}px sans-serif`;
             ctx.textAlign = 'center';
