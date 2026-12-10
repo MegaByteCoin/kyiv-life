@@ -184,7 +184,6 @@
       height: 44px;
       transform: translate(-50%, -50%);
       pointer-events: none;
-      transition: transform 0.04s linear;
     }
     #scopeZoomPanel {
       display: none;
@@ -526,8 +525,8 @@
     let attackAimWorldPos = null;
 
     let aimActive = false;
-    let aimScreenX = 0;
-    let aimScreenY = 0;
+    let aimLookOffsetX = 0;
+    let aimLookOffsetY = 0;
     let aimLockedTarget = null;
     let scopeMag = 4.0;
     const MIN_SCOPE_MAG = 1.5;
@@ -679,6 +678,8 @@
 
       if (!canAimNow && aimActive) {
         aimActive = false;
+        aimLookOffsetX = 0;
+        aimLookOffsetY = 0;
         aimLockedTarget = null;
       }
 
@@ -696,8 +697,8 @@
       scopeZoomPanel.style.display = isSniper ? 'flex' : 'none';
       if (isSniper) syncScopeZoomUi();
 
-      crosshairReticle.style.left = `${aimScreenX}px`;
-      crosshairReticle.style.top = `${aimScreenY}px`;
+      crosshairReticle.style.left = '50%';
+      crosshairReticle.style.top = '50%';
       renderCrosshairSvg(Boolean(aimLockedTarget));
     }
 
@@ -708,17 +709,19 @@
       }
       aimActive = Boolean(nextState);
       if (aimActive) {
-        aimScreenX = cv.width * 0.5;
-        aimScreenY = cv.height * 0.46;
+        aimLookOffsetX = 0;
+        aimLookOffsetY = 0;
         aimLockedTarget = null;
         if (w && w.kind === 'sniper') {
-          setMsg(`🔭 Оптика винтовки (${scopeMag.toFixed(1)}x): левый стик — прицел, шкала слева — зум`);
+          setMsg(`🔭 Оптика винтовки (${scopeMag.toFixed(1)}x): левый стик ведёт камеру от лица, шкала — зум`);
         } else {
-          setMsg('🎯 Прицел включён: левый стик наводит крестик, кнопка оружия — выстрел');
+          setMsg('🎯 Прицел от лица: левый стик ведёт камеру на цель, кнопка оружия — выстрел');
         }
       } else {
+        aimLookOffsetX = 0;
+        aimLookOffsetY = 0;
         aimLockedTarget = null;
-        setMsg('Прицел выключен — обычный режим');
+        setMsg('Прицел выключен — возврат к обычному виду');
       }
       syncActionButtonMode();
       syncAimOverlayUi();
@@ -755,6 +758,8 @@
           equippedWeapon = (item.id === 'fist') ? null : item.id;
           if (!isFirearmWeapon(getWeaponById(equippedWeapon)) && aimActive) {
             aimActive = false;
+            aimLookOffsetX = 0;
+            aimLookOffsetY = 0;
             aimLockedTarget = null;
           }
           closeWeaponPicker();
@@ -787,6 +792,8 @@
       if (isOnTransport()) {
         closeWeaponPicker();
         aimActive = false;
+        aimLookOffsetX = 0;
+        aimLookOffsetY = 0;
         aimLockedTarget = null;
         aimBtn.style.display = 'none';
         punchBtn.innerHTML = '🛑<br>ТОРМОЗ';
@@ -807,6 +814,8 @@
           aimBtn.classList.remove('active');
           if (aimActive) {
             aimActive = false;
+            aimLookOffsetX = 0;
+            aimLookOffsetY = 0;
             aimLockedTarget = null;
           }
         }
@@ -1200,6 +1209,8 @@
       carCurrentSpeed = 0;
       bikeCurrentSpeed = 0;
       aimActive = false;
+      aimLookOffsetX = 0;
+      aimLookOffsetY = 0;
       aimLockedTarget = null;
       normalizeState();
       cam.x = p.x;
@@ -1724,6 +1735,8 @@
         return;
       }
 
+      const centerX = cv.width * 0.5;
+      const centerY = cv.height * 0.5;
       const w = equippedWeapon ? getWeaponById(equippedWeapon) : null;
       const isSniper = Boolean(w && w.kind === 'sniper');
       const maxRangeWorld = isSniper ? 45 : (w && w.kind === 'rifle' ? 12 : 9);
@@ -1739,7 +1752,7 @@
         if (worldDist > maxRangeWorld) continue;
 
         const bodyCenter = project3D(o.x, o.y, 16 * getActiveZoomFactor(), basis);
-        const dPx = Math.hypot(bodyCenter.sx - aimScreenX, bodyCenter.sy - aimScreenY);
+        const dPx = Math.hypot(bodyCenter.sx - centerX, bodyCenter.sy - centerY);
         if (dPx <= hitRadiusPx && dPx < bestDistPx) {
           bestDistPx = dPx;
           best = { id, x: o.x, y: o.y, sx: bodyCenter.sx, sy: bodyCenter.sy, worldDist };
@@ -2116,6 +2129,8 @@
       bikeCurrentSpeed = 0;
       brakeHeld = false;
       aimActive = false;
+      aimLookOffsetX = 0;
+      aimLookOffsetY = 0;
       aimLockedTarget = null;
       closeAllMenus();
       const label = document.getElementById('locLabel');
@@ -2434,7 +2449,7 @@
           const distM = Math.round(aimLockedTarget.worldDist * 2);
           setMsg(`🎯 Попадание в цель (~${distM} м) из «${w.name}»!`);
         } else {
-          attackAimWorldPos = null;
+          attackAimWorldPos = { x: cam.x, y: cam.y };
           setMsg(`💥 ${w.verb} по прицелу (мимо цели)`);
         }
         return;
@@ -2848,12 +2863,17 @@
           bikeCurrentSpeed = 0;
         }
       } else if (aimActive) {
+        const wObj = equippedWeapon ? getWeaponById(equippedWeapon) : null;
+        const maxAimRadius = (wObj && wObj.kind === 'sniper') ? 26 : (wObj && wObj.kind === 'rifle' ? 9 : 6.5);
+        const aimPanSpeed = (wObj && wObj.kind === 'sniper' ? 8.5 : 6.0) / Math.max(1, getActiveZoomFactor() * 0.75);
         if (joyMag > 0.04) {
-          const aimMoveSpeed = 6.2 * dtSec;
-          aimScreenX = Math.max(28, Math.min(cv.width - 28, aimScreenX + joy.dx * aimMoveSpeed));
-          aimScreenY = Math.max(68, Math.min(cv.height - 28, aimScreenY + joy.dy * aimMoveSpeed));
-          crosshairReticle.style.left = `${aimScreenX}px`;
-          crosshairReticle.style.top = `${aimScreenY}px`;
+          aimLookOffsetX += worldDx * aimPanSpeed * dtSec;
+          aimLookOffsetY += worldDy * aimPanSpeed * dtSec;
+          const offDist = Math.hypot(aimLookOffsetX, aimLookOffsetY);
+          if (offDist > maxAimRadius) {
+            aimLookOffsetX = (aimLookOffsetX / offDist) * maxAimRadius;
+            aimLookOffsetY = (aimLookOffsetY / offDist) * maxAimRadius;
+          }
         }
       } else if (mag > 0.002) {
         const canRun = runHeld && energy > 0.2;
@@ -2877,8 +2897,10 @@
         else if (loc === 'gunshop') { p.wx = p.x; p.wy = p.y; }
       }
 
-      cam.x += (p.x - cam.x) * 0.18;
-      cam.y += (p.y - cam.y) * 0.18;
+      const targetCamX = aimActive ? (p.x + aimLookOffsetX) : p.x;
+      const targetCamY = aimActive ? (p.y + aimLookOffsetY) : p.y;
+      cam.x += (targetCamX - cam.x) * 0.18;
+      cam.y += (targetCamY - cam.y) * 0.18;
 
       ctx.clearRect(0, 0, cv.width, cv.height);
 
