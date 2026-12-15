@@ -3541,7 +3541,7 @@
       setWalletFeedback('⏳ Отправка транзакции...');
       try {
         const sigHex = await signMbcTextHex(mbcJwk, `${mbcAddress}:${toAddr}:${amount}`);
-        const pubKeyStr = JSON.stringify({ kty: mbcJwk.kty, crv: mbcJwk.crv, x: mbcJwk.x, y: mbcJwk.y });
+        const pubKeyStr = buildMbcPubKeyStr(mbcJwk);
         const res = await fetch(`${MBC_KEEPER_URL}/tx`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
