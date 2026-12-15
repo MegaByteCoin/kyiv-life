@@ -3317,27 +3317,25 @@
       return res;
     }
 
+    function buildMbcPubKeyStr(jwk) {
+      return JSON.stringify({
+        crv: jwk.crv || 'P-256',
+        ext: true,
+        key_ops: ['verify'],
+        kty: jwk.kty || 'EC',
+        x: jwk.x,
+        y: jwk.y
+      });
+    }
+
     async function deriveMbcAddressFromJwk(jwk) {
       if (!jwk || !jwk.x || !jwk.y) return '';
-      const xBytes = base64UrlToBytes(jwk.x);
-      const yBytes = base64UrlToBytes(jwk.y);
-      const prefix = (yBytes[yBytes.length - 1] % 2 === 0) ? 0x02 : 0x03;
-      const pubComp = new Uint8Array(1 + xBytes.length);
-      pubComp[0] = prefix;
-      pubComp.set(xBytes, 1);
-
-      const sha1 = new Uint8Array(await crypto.subtle.digest('SHA-256', pubComp));
-      const sha2 = new Uint8Array(await crypto.subtle.digest('SHA-256', sha1));
-      const payload = new Uint8Array(21);
-      payload[0] = 0x32;
-      payload.set(sha1.slice(0, 16), 1);
-      const chk1 = new Uint8Array(await crypto.subtle.digest('SHA-256', payload));
-      const chk2 = new Uint8Array(await crypto.subtle.digest('SHA-256', chk1));
-      const full = new Uint8Array(25);
-      full.set(payload, 0);
-      full.set(chk2.slice(0, 4), 21);
-      return base58Encode(full);
+      const pubStr = buildMbcPubKeyStr(jwk);
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pubStr));
+      const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      return 'M' + hex.slice(0, 33);
     }
+
 
     async function signMbcTextHex(jwk, txt) {
       const privKey = await crypto.subtle.importKey(
