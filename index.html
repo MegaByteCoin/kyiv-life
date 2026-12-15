@@ -3515,12 +3515,17 @@
       setWalletFeedback('📋 Ключ (JWK) готов к копированию');
     };
 
-    document.getElementById('mbcWithdrawBtn').onclick = async () => {
+      document.getElementById('mbcWithdrawBtn').onclick = async () => {
       const btn = document.getElementById('mbcWithdrawBtn');
       const prevHtml = btn.innerHTML;
       flashPress(btn, 180);
 
       if (!mbcJwk || !mbcAddress) return setWalletFeedback('Сначала подключи ключ', true);
+      const derivedAddr = await deriveMbcAddressFromJwk(mbcJwk);
+      if (!derivedAddr || derivedAddr !== mbcAddress) {
+        return setWalletFeedback('Ключ не совпадает с адресом отправителя', true);
+      }
+
       const toAddr = document.getElementById('mbcWithdrawAddr').value.trim();
       const amount = Number(document.getElementById('mbcWithdrawAmt').value);
       if (!toAddr || !toAddr.startsWith('M') || toAddr.length < 26) {
@@ -3556,7 +3561,7 @@
           await refreshMbcBalance(true);
           setWalletFeedback(`💸 Выведено ${formatMbc(amount)} MBC на ${toAddr}`);
         } else {
-          setWalletFeedback('Ошибка перевода: ' + (data.detail || data.error || res.status), true);
+          setWalletFeedback(`Ошибка (${res.status}): ` + (data.detail || data.error || 'отказ узла'), true);
         }
       } catch (e) {
         setWalletFeedback('Ошибка отправки транзакции', true);
@@ -3565,6 +3570,7 @@
         btn.innerHTML = prevHtml;
       }
     };
+
 
     setInterval(() => {
       if (document.hidden) return;
