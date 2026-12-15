@@ -3259,7 +3259,7 @@
       return base58Encode(full);
     }
 
-    async function signMbcPayload(jwk, payloadObj) {
+        async function signMbcTextHex(jwk, txt) {
       const privKey = await crypto.subtle.importKey(
         'jwk',
         { ...jwk, key_ops: ['sign'] },
@@ -3267,13 +3267,12 @@
         false,
         ['sign']
       );
-      const data = new TextEncoder().encode(JSON.stringify(payloadObj));
-      const sigBuf = await crypto.subtle.sign(
-        { name: 'ECDSA', hash: { name: 'SHA-256' } },
+      const sig = await crypto.subtle.sign(
+        { name: 'ECDSA', hash: 'SHA-256' },
         privKey,
-        data
+        new TextEncoder().encode(txt)
       );
-      return bytesToBase64Url(new Uint8Array(sigBuf));
+      return Array.from(new Uint8Array(sig)).map(x => x.toString(16).padStart(2, '0')).join('');
     }
 
     async function refreshMbcBalance(silent = false) {
@@ -3283,7 +3282,7 @@
         return;
       }
       try {
-        const res = await fetch(`${MBC_KEEPER_URL}/balance/${encodeURIComponent(mbcAddress)}`);
+        const res = await fetch(`${MBC_KEEPER_URL}/state?address=${encodeURIComponent(mbcAddress)}`);
         const data = await res.json();
         if (res.ok && typeof data.balance === 'number') {
           mbcBalance = data.balance;
@@ -3295,6 +3294,7 @@
         if (!silent) setMsg('Не удалось получить баланс MBC');
       }
     }
+
     
      function renderMbcWalletUi() {
       syncMbcHud();
@@ -3415,28 +3415,27 @@
       if (amount + MBC_FEE > mbcBalance + 1e-9) {
         return setMsg(`Недостаточно MBC (нужно ${formatMbc(amount + MBC_FEE)} с комиссией)`);
       }
-
-      try {
-        const txPayload = {
-          from: mbcAddress,
-          to: toAddr,
-          amount,
-          fee: MBC_FEE,
-          ts: Date.now()
-        };
-        const signature = await signMbcPayload(mbcJwk, txPayload);
+            try {
+        const sigHex = await signMbcTextHex(mbcJwk, `${mbcAddress}:${toAddr}:${amount}`);
+        const pubKeyStr = JSON.stringify({ kty: mbcJwk.kty, crv: mbcJwk.crv, x: mbcJwk.x, y: mbcJwk.y });
         const res = await fetch(`${MBC_KEEPER_URL}/tx`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...txPayload, pubKey: { kty: mbcJwk.kty, crv: mbcJwk.crv, x: mbcJwk.x, y: mbcJwk.y }, signature })
+          body: JSON.stringify({
+            sender: mbcAddress,
+            recipient: toAddr,
+            amount: amount,
+            signature: sigHex,
+            pub_key: pubKeyStr
+          })
         });
         const data = await res.json();
-        if (res.ok && !data.error) {
+        if (res.ok && !data.error && !data.detail) {
           document.getElementById('mbcWithdrawAmt').value = '';
           await refreshMbcBalance(true);
           setMsg(`💸 Выведено ${formatMbc(amount)} MBC на ${toAddr}`);
         } else {
-          setMsg('Ошибка перевода: ' + (data.error || res.status));
+          setMsg('Ошибка перевода: ' + (data.detail || data.error || res.status));
         }
       } catch (e) {
         setMsg('Ошибка отправки транзакции');
