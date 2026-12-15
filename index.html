@@ -3178,5 +3178,263 @@
       loop();
     });
   </script>
+  <script>
+    const MBC_KEEPER_URL = 'https://megabytecoin.up.railway.app';
+    const MBC_FEE = 0.0001;
+    const mbcKeyStorageKey = 'kyiv_life_mbc_jwk_' + playerId;
+
+    let mbcJwk = null;
+    let mbcAddress = '';
+    let mbcBalance = 0;
+
+    const mbcWalletMenu = document.getElementById('mbcWalletMenu');
+    const mbcWalletStatus = document.getElementById('mbcWalletStatus');
+    const mbcSetupBox = document.getElementById('mbcSetupBox');
+    const mbcActiveBox = document.getElementById('mbcActiveBox');
+    const mbcHudBal = document.getElementById('mbcHudBal');
+
+    function formatMbc(val) {
+      const n = Number(val);
+      return Number.isFinite(n) ? n.toFixed(4) : '0.0000';
+    }
+
+    function syncMbcHud() {
+      if (mbcHudBal) mbcHudBal.textContent = formatMbc(mbcBalance);
+    }
+
+    function base64UrlToBytes(b64u) {
+      const b64 = b64u.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64u.length + 3) % 4);
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    function bytesToBase64Url(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function base58Encode(bytes) {
+      const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+      const digits = [0];
+      for (let i = 0; i < bytes.length; i++) {
+        let carry = bytes[i];
+        for (let j = 0; j < digits.length; j++) {
+          carry += digits[j] << 8;
+          digits[j] = carry % 58;
+          carry = (carry / 58) | 0;
+        }
+        while (carry > 0) {
+          digits.push(carry % 58);
+          carry = (carry / 58) | 0;
+        }
+      }
+      let res = '';
+      for (let i = 0; i < bytes.length && bytes[i] === 0; i++) res += ALPHABET[0];
+      for (let i = digits.length - 1; i >= 0; i--) res += ALPHABET[digits[i]];
+      return res;
+    }
+
+    async function deriveMbcAddressFromJwk(jwk) {
+      if (!jwk || !jwk.x || !jwk.y) return '';
+      const xBytes = base64UrlToBytes(jwk.x);
+      const yBytes = base64UrlToBytes(jwk.y);
+      const prefix = (yBytes[yBytes.length - 1] % 2 === 0) ? 0x02 : 0x03;
+      const pubComp = new Uint8Array(1 + xBytes.length);
+      pubComp[0] = prefix;
+      pubComp.set(xBytes, 1);
+
+      const sha1 = new Uint8Array(await crypto.subtle.digest('SHA-256', pubComp));
+      const sha2 = new Uint8Array(await crypto.subtle.digest('SHA-256', sha1));
+      const payload = new Uint8Array(21);
+      payload[0] = 0x32; // адрес начинается на 'M'
+      payload.set(sha1.slice(0, 16), 1);
+      const chk1 = new Uint8Array(await crypto.subtle.digest('SHA-256', payload));
+      const chk2 = new Uint8Array(await crypto.subtle.digest('SHA-256', chk1));
+      const full = new Uint8Array(25);
+      full.set(payload, 0);
+      full.set(chk2.slice(0, 4), 21);
+      return base58Encode(full);
+    }
+
+    async function signMbcPayload(jwk, payloadObj) {
+      const privKey = await crypto.subtle.importKey(
+        'jwk',
+        { ...jwk, key_ops: ['sign'] },
+        { name: 'ECDSA', namedCurve: 'P-256' },
+        false,
+        ['sign']
+      );
+      const data = new TextEncoder().encode(JSON.stringify(payloadObj));
+      const sigBuf = await crypto.subtle.sign(
+        { name: 'ECDSA', hash: { name: 'SHA-256' } },
+        privKey,
+        data
+      );
+      return bytesToBase64Url(new Uint8Array(sigBuf));
+    }
+
+    async function refreshMbcBalance(silent = false) {
+      if (!mbcAddress) {
+        mbcBalance = 0;
+        syncMbcHud();
+        return;
+      }
+      try {
+        const res = await fetch(`${MBC_KEEPER_URL}/balance/${encodeURIComponent(mbcAddress)}`);
+        const data = await res.json();
+        if (res.ok && typeof data.balance === 'number') {
+          mbcBalance = data.balance;
+          syncMbcHud();
+          renderMbcWalletUi();
+          if (!silent) setMsg(`🪙 Баланс MBC обновлён: ${formatMbc(mbcBalance)} MBC`);
+        }
+      } catch (e) {
+        if (!silent) setMsg('Не удалось получить баланс MBC');
+      }
+    }
+
+    function renderMbcWalletUi() {
+      syncMbcHud();
+      if (!mbcJwk || !mbcAddress) {
+        mbcSetupBox.style.display = 'flex';
+        mbcActiveBox.style.display = 'none';
+        mbcWalletStatus.innerHTML = 'Ключ не подключён. Создай новый ключ или вставь JWK для входа в кошелёк <b>M...</b>.';
+        return;
+      }
+      mbcSetupBox.style.display = 'none';
+      mbcActiveBox.style.display = 'flex';
+      mbcWalletStatus.innerHTML =
+        `<div><b>Адрес:</b> <span style="color:#7dd3fc;">${mbcAddress}</span></div>` +
+        `<div style="margin-top:4px;"><b>Баланс:</b> <span style="color:#4ade80;">${formatMbc(mbcBalance)} MBC</span></div>`;
+    }
+
+    async function openMbcWalletMenu() {
+      closeAllMenus();
+      renderMbcWalletUi();
+      mbcWalletMenu.style.display = 'block';
+      if (mbcAddress) await refreshMbcBalance(true);
+    }
+
+    document.getElementById('openMbcWalletBtn').onclick = () => {
+      if (mbcWalletMenu.style.display === 'block') mbcWalletMenu.style.display = 'none';
+      else openMbcWalletMenu();
+    };
+    document.getElementById('closeMbcWalletMenu').onclick = () => {
+      mbcWalletMenu.style.display = 'none';
+    };
+
+    document.getElementById('mbcGenKeyBtn').onclick = async () => {
+      try {
+        const pair = await crypto.subtle.generateKey(
+          { name: 'ECDSA', namedCurve: 'P-256' },
+          true,
+          ['sign', 'verify']
+        );
+        const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+        const addr = await deriveMbcAddressFromJwk(jwk);
+        mbcJwk = jwk;
+        mbcAddress = addr;
+        localStorage.setItem(mbcKeyStorageKey, JSON.stringify(jwk));
+        renderMbcWalletUi();
+        await refreshMbcBalance(true);
+        setMsg(`🔑 Создан адрес ${addr}`);
+      } catch (e) {
+        setMsg('Ошибка генерации ключа');
+      }
+    };
+
+    document.getElementById('mbcImportKeyBtn').onclick = async () => {
+      const raw = document.getElementById('mbcImportKeyInput').value.trim();
+      if (!raw) return setMsg('Вставь JSON-ключ (JWK)');
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.d || !parsed.x || !parsed.y) return setMsg('Неверный формат JWK');
+        const addr = await deriveMbcAddressFromJwk(parsed);
+        mbcJwk = parsed;
+        mbcAddress = addr;
+        localStorage.setItem(mbcKeyStorageKey, JSON.stringify(parsed));
+        document.getElementById('mbcImportKeyInput').value = '';
+        renderMbcWalletUi();
+        await refreshMbcBalance(true);
+        setMsg(`📥 Ключ импортирован: ${addr}`);
+      } catch (e) {
+        setMsg('Ошибка при чтении JSON-ключа');
+      }
+    };
+
+    document.getElementById('mbcRefreshBtn').onclick = () => refreshMbcBalance(false);
+
+    document.getElementById('mbcExportKeyBtn').onclick = async () => {
+      if (!mbcJwk) return;
+      const text = JSON.stringify(mbcJwk);
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          setMsg('📋 Приватный ключ (JWK) скопирован в буфер');
+          return;
+        }
+      } catch (e) {}
+      prompt('Скопируй ключ (JWK):', text);
+    };
+
+    document.getElementById('mbcWithdrawBtn').onclick = async () => {
+      if (!mbcJwk || !mbcAddress) return setMsg('Сначала подключи ключ');
+      const toAddr = document.getElementById('mbcWithdrawAddr').value.trim();
+      const amount = Number(document.getElementById('mbcWithdrawAmt').value);
+      if (!toAddr || !toAddr.startsWith('M') || toAddr.length < 26) {
+        return setMsg('Укажи корректный адрес получателя M...');
+      }
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return setMsg('Укажи сумму вывода больше 0');
+      }
+      if (amount + MBC_FEE > mbcBalance + 1e-9) {
+        return setMsg(`Недостаточно MBC (нужно ${formatMbc(amount + MBC_FEE)} с комиссией)`);
+      }
+
+      try {
+        const txPayload = {
+          from: mbcAddress,
+          to: toAddr,
+          amount,
+          fee: MBC_FEE,
+          ts: Date.now()
+        };
+        const signature = await signMbcPayload(mbcJwk, txPayload);
+        const res = await fetch(`${MBC_KEEPER_URL}/tx`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...txPayload, pubKey: { kty: mbcJwk.kty, crv: mbcJwk.crv, x: mbcJwk.x, y: mbcJwk.y }, signature })
+        });
+        const data = await res.json();
+        if (res.ok && !data.error) {
+          document.getElementById('mbcWithdrawAmt').value = '';
+          await refreshMbcBalance(true);
+          setMsg(`💸 Выведено ${formatMbc(amount)} MBC на ${toAddr}`);
+        } else {
+          setMsg('Ошибка перевода: ' + (data.error || res.status));
+        }
+      } catch (e) {
+        setMsg('Ошибка отправки транзакции');
+      }
+    };
+
+    (async () => {
+      try {
+        const savedKey = localStorage.getItem(mbcKeyStorageKey);
+        if (savedKey) {
+          const parsed = JSON.parse(savedKey);
+          if (parsed && parsed.d && parsed.x && parsed.y) {
+            mbcJwk = parsed;
+            mbcAddress = await deriveMbcAddressFromJwk(parsed);
+            renderMbcWalletUi();
+            await refreshMbcBalance(true);
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
 </body>
 </html>
