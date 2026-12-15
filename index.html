@@ -3295,7 +3295,8 @@
         if (!silent) setMsg('Не удалось получить баланс MBC');
       }
     }
-        function renderMbcWalletUi() {
+    
+     function renderMbcWalletUi() {
       syncMbcHud();
       if (!mbcJwk || !mbcAddress) {
         mbcSetupBox.style.display = 'flex';
@@ -3308,7 +3309,12 @@
       mbcWalletStatus.innerHTML =
         `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">` +
           `<b>Адрес:</b> <span style="color:#7dd3fc;">${mbcAddress}</span>` +
-          `<button type="button" id="mbcCopyAddrBtn" title="Скопировать адрес" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:4px;padding:2px 6px;font-size:11px;cursor:pointer;">📋</button>` +
+          `<button type="button" id="mbcCopyAddrBtn" title="Скопировать адрес" style="background:none;border:none;padding:2px;color:#cbd5e1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">` +
+            `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+              `<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>` +
+              `<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>` +
+            `</svg>` +
+          `</button>` +
         `</div>` +
         `<div style="margin-top:4px;"><b>Баланс:</b> <span style="color:#4ade80;">${formatMbc(mbcBalance)} MBC</span></div>`;
 
@@ -3318,7 +3324,7 @@
           try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
               await navigator.clipboard.writeText(mbcAddress);
-              setMsg('📋 Адрес кошелька скопирован');
+              setMsg('Адрес кошелька скопирован');
               return;
             }
           } catch (e) {}
@@ -3326,8 +3332,7 @@
         };
       }
     }
-
-
+    
     async function openMbcWalletMenu() {
       closeAllMenus();
       renderMbcWalletUi();
