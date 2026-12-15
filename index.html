@@ -9,8 +9,8 @@
     :root {
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
-      --safe-left: env(safe-area-inset-left, 0px);
-      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-left: env(safe-left, env(safe-area-inset-left, 0px));
+      --safe-right: env(safe-right, env(safe-area-inset-right, 0px));
     }
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body { margin: 0; overflow: hidden; background: #101622; font-family: 'Segoe UI', Roboto, sans-serif; color: #fff; }
@@ -54,6 +54,45 @@
       padding: 9px 13px; border-radius: 6px; border: 2px solid #fde047;
       background: rgba(15, 23, 42, 0.97); color: #fff; font-weight: 800; font-size: 12px;
       display: inline-flex; align-items: center; gap: 6px;
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
+      touch-action: manipulation;
+    }
+    .choice-btn:active,
+    .choice-btn.is-pressed {
+      transform: scale(0.95);
+      background: rgba(56, 189, 248, 0.25);
+      border-color: #fde047;
+      box-shadow: 0 0 10px rgba(253, 224, 71, 0.45);
+    }
+    .choice-btn:disabled {
+      opacity: 0.6;
+      pointer-events: none;
+    }
+    #openMbcWalletBtn {
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
+      touch-action: manipulation;
+    }
+    #openMbcWalletBtn:active,
+    #openMbcWalletBtn.is-pressed {
+      transform: scale(0.95);
+      background: rgba(56, 189, 248, 0.28);
+      border-color: #fde047;
+    }
+    #mbcWithdrawBtn:active,
+    #mbcWithdrawBtn.is-pressed {
+      transform: scale(0.95);
+      background: rgba(74, 222, 128, 0.26);
+      border-color: #fde047;
+      box-shadow: 0 0 12px rgba(74, 222, 128, 0.45);
+    }
+    #mbcCopyAddrBtn {
+      transition: transform 0.08s ease, color 0.12s ease;
+      touch-action: manipulation;
+    }
+    #mbcCopyAddrBtn:active,
+    #mbcCopyAddrBtn.is-pressed {
+      transform: scale(0.9);
+      color: #fde047 !important;
     }
     .panel-box {
       display: none; position: fixed; bottom: calc(112px + var(--safe-bottom)); left: 50%; transform: translateX(-50%);
@@ -227,20 +266,6 @@
       top: 56px;
       pointer-events: none;
     }
-
-    #mbcWithdrawBtn {
-  transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
-  touch-action: manipulation;
-}
-#mbcWithdrawBtn:active,
-#mbcWithdrawBtn.is-pressed {
-  transform: scale(0.96);
-  background: rgba(74, 222, 128, 0.25);
-  border-color: #fde047;
-}
-
-
-    
   </style>
 </head>
 <body>
@@ -329,11 +354,7 @@
     </div>
   </div>
 
-    <div id="mbcWalletMenu" class="panel-box" style="width:340px;max-width:90vw;">
-   
-  
-    
-      
+  <div id="mbcWalletMenu" class="panel-box" style="width:340px;max-width:90vw;">
     <div class="panel-title">🪙 Кошелёк MegaByteCoin (MBC)</div>
     <div id="mbcWalletStatus" style="font-size:11px;color:#cbd5e1;margin-bottom:8px;word-break:break-all;text-align:left;"></div>
     <div id="mbcSetupBox" style="display:none;flex-direction:column;gap:6px;margin-bottom:8px;">
@@ -347,14 +368,16 @@
         <button class="choice-btn" id="mbcExportKeyBtn" style="flex:1;justify-content:center;padding:7px 8px;font-size:11px;border-color:#94a3b8;">📋 Ключ</button>
       </div>
       <div style="font-size:11px;font-weight:700;color:#fde047;margin-top:4px;">Вывод на внешний адрес MBC.Keeper (M...):</div>
-      <input id="mbcWithdrawAddr" type="text" maxlength="34" placeholder="Адрес получателя M... (34 симв.)" style="width:100%;font-size:11px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px 8px;">
+      <input id="mbcWithdrawAddr" type="text" maxlength="48" placeholder="Адрес получателя M..." style="width:100%;font-size:11px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px 8px;">
       <input id="mbcWithdrawAmt" type="number" step="any" min="0.0001" placeholder="Сумма MBC (комиссия 0.0001 MBC)" style="width:100%;font-size:11px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px 8px;">
       <button class="choice-btn" id="mbcWithdrawBtn" style="justify-content:center;border-color:#4ade80;">💸 Вывести в MBC.Keeper (/tx)</button>
+      <div id="mbcActionStatus" style="font-size:11px;color:#fde047;min-height:15px;text-align:center;word-break:break-word;margin-top:2px;"></div>
     </div>
     <div style="margin-top:8px;text-align:center;">
       <button class="choice-btn" id="closeMbcWalletMenu" style="border-color:#94a3b8;color:#cbd5e1;padding:6px 14px;">Закрыть</button>
     </div>
   </div>
+
   <div id="carControls" class="car-bar">
     <button class="car-btn" id="btnLights">💡 Свет: OFF</button>
     <button class="car-btn" id="btnHorn">📢 Сигнал</button>
@@ -436,7 +459,6 @@
       tg.onEvent('viewportChanged', resize);
     }
     resize();
-
     const BASE_SCALE = 38;
     const MIN_ZOOM = 0.42;
     const MAX_ZOOM = 1.18;
@@ -1996,7 +2018,6 @@
       garageExitMenu.style.display = 'block';
       setMsg(carZone === 'garage' ? 'Выбери: выехать на машине, перейти в дом или выйти на улицу' : 'Выбери: перейти в дом или выйти на улицу');
     }
-
     function renderCarInventory() {
       const list = document.getElementById('carInvList');
       document.getElementById('carInvTitle').textContent =
@@ -2278,8 +2299,7 @@
       syncHud();
       saveGameProgress();
     }
-  </script>
-  <script>
+
     enterHouseBtn.onclick = () => setLocation('house');
     enterGarageBtn.onclick = () => setLocation('garage');
     exitGarageWithCarBtn.onclick = () => setLocation('street', { withCar: true });
@@ -3211,6 +3231,47 @@
     const mbcSetupBox = document.getElementById('mbcSetupBox');
     const mbcActiveBox = document.getElementById('mbcActiveBox');
     const mbcHudBal = document.getElementById('mbcHudBal');
+    const mbcActionStatus = document.getElementById('mbcActionStatus');
+
+    function flashPress(el, ms = 170) {
+      if (!el) return;
+      el.classList.remove('is-pressed');
+      void el.offsetWidth;
+      el.classList.add('is-pressed');
+      setTimeout(() => el.classList.remove('is-pressed'), ms);
+    }
+
+    function setWalletFeedback(text, isErr = false) {
+      if (mbcActionStatus) {
+        mbcActionStatus.style.color = isErr ? '#f87171' : '#fde047';
+        mbcActionStatus.textContent = text;
+      }
+      setMsg(text);
+    }
+
+    function bindPressFeedbackToWalletButtons() {
+      const ids = [
+        'openMbcWalletBtn',
+        'mbcGenKeyBtn',
+        'mbcImportKeyBtn',
+        'mbcRefreshBtn',
+        'mbcExportKeyBtn',
+        'mbcWithdrawBtn',
+        'closeMbcWalletMenu'
+      ];
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        el.addEventListener('pointerdown', () => {
+          el.classList.add('is-pressed');
+        });
+        const release = () => el.classList.remove('is-pressed');
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointercancel', release);
+        el.addEventListener('pointerleave', release);
+      }
+    }
+    bindPressFeedbackToWalletButtons();
 
     function formatMbc(val) {
       const n = Number(val);
@@ -3268,7 +3329,7 @@
       const sha1 = new Uint8Array(await crypto.subtle.digest('SHA-256', pubComp));
       const sha2 = new Uint8Array(await crypto.subtle.digest('SHA-256', sha1));
       const payload = new Uint8Array(21);
-      payload[0] = 0x32; // адрес начинается на 'M'
+      payload[0] = 0x32;
       payload.set(sha1.slice(0, 16), 1);
       const chk1 = new Uint8Array(await crypto.subtle.digest('SHA-256', payload));
       const chk2 = new Uint8Array(await crypto.subtle.digest('SHA-256', chk1));
@@ -3278,7 +3339,7 @@
       return base58Encode(full);
     }
 
-        async function signMbcTextHex(jwk, txt) {
+    async function signMbcTextHex(jwk, txt) {
       const privKey = await crypto.subtle.importKey(
         'jwk',
         { ...jwk, key_ops: ['sign'] },
@@ -3306,17 +3367,19 @@
         if (res.ok && typeof data.balance === 'number') {
           mbcBalance = data.balance;
           syncMbcHud();
-          renderMbcWalletUi();
-          if (!silent) setMsg(`🪙 Баланс MBC обновлён: ${formatMbc(mbcBalance)} MBC`);
+          renderMbcWalletUi(true);
+          if (!silent) setWalletFeedback(`🪙 Баланс MBC обновлён: ${formatMbc(mbcBalance)} MBC`);
         }
       } catch (e) {
-        if (!silent) setMsg('Не удалось получить баланс MBC');
+        if (!silent) setWalletFeedback('Не удалось получить баланс MBC', true);
       }
     }
 
-    
-     function renderMbcWalletUi() {
+    function renderMbcWalletUi(preserveStatus = false) {
       syncMbcHud();
+      if (!preserveStatus && mbcActionStatus) {
+        mbcActionStatus.textContent = '';
+      }
       if (!mbcJwk || !mbcAddress) {
         mbcSetupBox.style.display = 'flex';
         mbcActiveBox.style.display = 'none';
@@ -3339,35 +3402,49 @@
 
       const copyBtn = document.getElementById('mbcCopyAddrBtn');
       if (copyBtn) {
+        copyBtn.addEventListener('pointerdown', () => copyBtn.classList.add('is-pressed'));
+        const releaseCopy = () => copyBtn.classList.remove('is-pressed');
+        copyBtn.addEventListener('pointerup', releaseCopy);
+        copyBtn.addEventListener('pointercancel', releaseCopy);
+        copyBtn.addEventListener('pointerleave', releaseCopy);
+
         copyBtn.onclick = async () => {
+          flashPress(copyBtn, 160);
           try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
               await navigator.clipboard.writeText(mbcAddress);
-              setMsg('Адрес кошелька скопирован');
+              setWalletFeedback('Адрес кошелька скопирован');
               return;
             }
           } catch (e) {}
           prompt('Скопируй адрес:', mbcAddress);
+          setWalletFeedback('Адрес готов к копированию');
         };
       }
     }
-    
+
     async function openMbcWalletMenu() {
       closeAllMenus();
-      renderMbcWalletUi();
+      renderMbcWalletUi(false);
       mbcWalletMenu.style.display = 'block';
       if (mbcAddress) await refreshMbcBalance(true);
     }
 
     document.getElementById('openMbcWalletBtn').onclick = () => {
+      const btn = document.getElementById('openMbcWalletBtn');
+      flashPress(btn, 160);
       if (mbcWalletMenu.style.display === 'block') mbcWalletMenu.style.display = 'none';
       else openMbcWalletMenu();
     };
     document.getElementById('closeMbcWalletMenu').onclick = () => {
+      const btn = document.getElementById('closeMbcWalletMenu');
+      flashPress(btn, 160);
       mbcWalletMenu.style.display = 'none';
     };
 
     document.getElementById('mbcGenKeyBtn').onclick = async () => {
+      const btn = document.getElementById('mbcGenKeyBtn');
+      flashPress(btn, 180);
       try {
         const pair = await crypto.subtle.generateKey(
           { name: 'ECDSA', namedCurve: 'P-256' },
@@ -3379,62 +3456,87 @@
         mbcJwk = jwk;
         mbcAddress = addr;
         localStorage.setItem(mbcKeyStorageKey, JSON.stringify(jwk));
-        renderMbcWalletUi();
+        renderMbcWalletUi(true);
         await refreshMbcBalance(true);
-        setMsg(`🔑 Создан адрес ${addr}`);
+        setWalletFeedback(`🔑 Создан адрес ${addr}`);
       } catch (e) {
-        setMsg('Ошибка генерации ключа');
+        setWalletFeedback('Ошибка генерации ключа', true);
       }
     };
 
     document.getElementById('mbcImportKeyBtn').onclick = async () => {
+      const btn = document.getElementById('mbcImportKeyBtn');
+      flashPress(btn, 180);
       const raw = document.getElementById('mbcImportKeyInput').value.trim();
-      if (!raw) return setMsg('Вставь JSON-ключ (JWK)');
+      if (!raw) return setWalletFeedback('Вставь JSON-ключ (JWK)', true);
       try {
         const parsed = JSON.parse(raw);
-        if (!parsed || !parsed.d || !parsed.x || !parsed.y) return setMsg('Неверный формат JWK');
+        if (!parsed || !parsed.d || !parsed.x || !parsed.y) return setWalletFeedback('Неверный формат JWK', true);
         const addr = await deriveMbcAddressFromJwk(parsed);
         mbcJwk = parsed;
         mbcAddress = addr;
         localStorage.setItem(mbcKeyStorageKey, JSON.stringify(parsed));
         document.getElementById('mbcImportKeyInput').value = '';
-        renderMbcWalletUi();
+        renderMbcWalletUi(true);
         await refreshMbcBalance(true);
-        setMsg(`📥 Ключ импортирован: ${addr}`);
+        setWalletFeedback(`📥 Ключ импортирован: ${addr}`);
       } catch (e) {
-        setMsg('Ошибка при чтении JSON-ключа');
+        setWalletFeedback('Ошибка при чтении JSON-ключа', true);
       }
     };
 
-    document.getElementById('mbcRefreshBtn').onclick = () => refreshMbcBalance(false);
+    document.getElementById('mbcRefreshBtn').onclick = async () => {
+      const btn = document.getElementById('mbcRefreshBtn');
+      const prevHtml = btn.innerHTML;
+      flashPress(btn, 180);
+      btn.disabled = true;
+      btn.innerHTML = '⏳ Обнов...';
+      try {
+        await refreshMbcBalance(false);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = prevHtml;
+      }
+    };
 
     document.getElementById('mbcExportKeyBtn').onclick = async () => {
+      const btn = document.getElementById('mbcExportKeyBtn');
+      flashPress(btn, 180);
       if (!mbcJwk) return;
       const text = JSON.stringify(mbcJwk);
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           await navigator.clipboard.writeText(text);
-          setMsg('📋 Приватный ключ (JWK) скопирован в буфер');
+          setWalletFeedback('📋 Приватный ключ (JWK) скопирован в буфер');
           return;
         }
       } catch (e) {}
       prompt('Скопируй ключ (JWK):', text);
+      setWalletFeedback('📋 Ключ (JWK) готов к копированию');
     };
 
     document.getElementById('mbcWithdrawBtn').onclick = async () => {
-      if (!mbcJwk || !mbcAddress) return setMsg('Сначала подключи ключ');
+      const btn = document.getElementById('mbcWithdrawBtn');
+      const prevHtml = btn.innerHTML;
+      flashPress(btn, 180);
+
+      if (!mbcJwk || !mbcAddress) return setWalletFeedback('Сначала подключи ключ', true);
       const toAddr = document.getElementById('mbcWithdrawAddr').value.trim();
       const amount = Number(document.getElementById('mbcWithdrawAmt').value);
       if (!toAddr || !toAddr.startsWith('M') || toAddr.length < 26) {
-        return setMsg('Укажи корректный адрес получателя M...');
+        return setWalletFeedback('Укажи корректный адрес получателя M...', true);
       }
       if (!Number.isFinite(amount) || amount <= 0) {
-        return setMsg('Укажи сумму вывода больше 0');
+        return setWalletFeedback('Укажи сумму вывода больше 0', true);
       }
       if (amount + MBC_FEE > mbcBalance + 1e-9) {
-        return setMsg(`Недостаточно MBC (нужно ${formatMbc(amount + MBC_FEE)} с комиссией)`);
+        return setWalletFeedback(`Недостаточно MBC (нужно ${formatMbc(amount + MBC_FEE)} с комиссией)`, true);
       }
-            try {
+
+      btn.disabled = true;
+      btn.innerHTML = '⏳ Отправка...';
+      setWalletFeedback('⏳ Отправка транзакции...');
+      try {
         const sigHex = await signMbcTextHex(mbcJwk, `${mbcAddress}:${toAddr}:${amount}`);
         const pubKeyStr = JSON.stringify({ kty: mbcJwk.kty, crv: mbcJwk.crv, x: mbcJwk.x, y: mbcJwk.y });
         const res = await fetch(`${MBC_KEEPER_URL}/tx`, {
@@ -3452,14 +3554,23 @@
         if (res.ok && !data.error && !data.detail) {
           document.getElementById('mbcWithdrawAmt').value = '';
           await refreshMbcBalance(true);
-          setMsg(`💸 Выведено ${formatMbc(amount)} MBC на ${toAddr}`);
+          setWalletFeedback(`💸 Выведено ${formatMbc(amount)} MBC на ${toAddr}`);
         } else {
-          setMsg('Ошибка перевода: ' + (data.detail || data.error || res.status));
+          setWalletFeedback('Ошибка перевода: ' + (data.detail || data.error || res.status), true);
         }
       } catch (e) {
-        setMsg('Ошибка отправки транзакции');
+        setWalletFeedback('Ошибка отправки транзакции', true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = prevHtml;
       }
     };
+
+    setInterval(() => {
+      if (document.hidden) return;
+      if (!mbcAddress) return;
+      refreshMbcBalance(true);
+    }, 5000);
 
     (async () => {
       try {
@@ -3469,7 +3580,7 @@
           if (parsed && parsed.d && parsed.x && parsed.y) {
             mbcJwk = parsed;
             mbcAddress = await deriveMbcAddressFromJwk(parsed);
-            renderMbcWalletUi();
+            renderMbcWalletUi(false);
             await refreshMbcBalance(true);
           }
         }
