@@ -1,0 +1,88 @@
+<canvas id="c" style="position:fixed;inset:0;width:100%;height:100%;background:#1e293b"></canvas>
+<div id="ui" style="position:fixed;bottom:10px;left:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap">
+  <button onclick="tool='b3'">🏢3эт</button><button onclick="tool='b5'">🏢5эт</button>
+  <button onclick="tool='road'">🛣Дорога</button><button onclick="tool='kiosk'">🌯Ларёк</button>
+  <button onclick="tool='del'">🗑Удал</button><button onclick="exportMap()">📋Код</button>
+</div>
+<script>
+const ctx = c.getContext('2d');
+let tool = 'b3', zoom = 6, ox = 0, oy = 0, pts = new Map(), drag = null, pinch = 0;
+const objs = [];
+
+fetch('index.html').then(r => r.text()).then(t => {
+  const pull = (re, type) => {
+    const m = t.match(re);
+    if (m) (new Function('FLOOR_PX','WORLD_MIN','WORLD_MAX','return ' + m[1]))(70,-125,125)
+      .forEach(o => objs.push({...o, type}));
+  };
+  pull(/const roads = (\[[\s\S]*?\]);/, 'road');
+  pull(/const kiosks = (\[[\s\S]*?\]);/, 'kiosk');
+  pull(/const buildings = (\[[\s\S]*?\])\.map/, 'b');
+  objs.push({type:'home',x:3.4,y:-6.8,w:4.2,d:3.6},{type:'gas',x:-7.6,y:3.4,w:3.6,d:3.2},{type:'gun',x:-7.6,y:-6.2,w:3.6,d:3.2});
+});
+
+function resize(){ c.width = innerWidth; c.height = innerHeight; }
+onresize = resize; resize();
+
+function draw(){
+  ctx.clearRect(0,0,c.width,c.height);
+  const cx = c.width/2 + ox, cy = c.height/2 + oy;
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+  for(let g = -125; g <= 125; g += 5){
+    ctx.beginPath(); ctx.moveTo(cx+g*zoom, cy-125*zoom); ctx.lineTo(cx+g*zoom, cy+125*zoom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx-125*zoom, cy+g*zoom); ctx.lineTo(cx+125*zoom, cy+g*zoom); ctx.stroke();
+  }
+  ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2;
+  ctx.strokeRect(cx-125*zoom, cy-125*zoom, 250*zoom, 250*zoom);
+  for(const o of objs){
+    ctx.fillStyle = o.type==='road'?'#475569':o.type==='kiosk'?'#f59e0b':o.type==='home'?'#22c55e':o.type==='gas'?'#ef4444':o.type==='gun'?'#a855f7':o.floors===5?'#3b82f6':'#94a3b8';
+    ctx.fillRect(cx+o.x*zoom, cy+o.y*zoom, o.w*zoom, o.d*zoom);
+    ctx.strokeStyle = '#0f172a'; ctx.strokeRect(cx+o.x*zoom, cy+o.y*zoom, o.w*zoom, o.d*zoom);
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+
+c.onpointerdown = e => {
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(pts.size === 1) drag = {x:e.clientX, y:e.clientY, moved:false};
+};
+c.onpointermove = e => {
+  if(!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(pts.size === 2){
+    const [a,b] = [...pts.values()];
+    const d = Math.hypot(a.x-b.x, a.y-b.y);
+    if(pinch) zoom = Math.max(1.5, Math.min(25, zoom * (d / pinch)));
+    pinch = d; drag = null;
+  } else if(drag){
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if(Math.hypot(dx,dy) > 6) drag.moved = true;
+    ox += dx; oy += dy; drag.x = e.clientX; drag.y = e.clientY;
+  }
+};
+c.onpointerup = e => {
+  const wasTap = drag && !drag.moved && pts.size === 1;
+  pts.delete(e.pointerId); if(pts.size < 2) pinch = 0;
+  if(!wasTap) return;
+  const wx = Math.round((e.clientX - c.width/2 - ox) / zoom);
+  const wy = Math.round((e.clientY - c.height/2 - oy) / zoom);
+  if(tool === 'del'){
+    const idx = objs.findIndex(o => wx>=o.x && wx<=o.x+o.w && wy>=o.y && wy<=o.y+o.d);
+    if(idx > -1) objs.splice(idx, 1);
+  } else if(tool === 'b3') objs.push({type:'b',floors:3,x:wx,y:wy,w:7.4,d:5.2,top:'#e2e8f0',left:'#cbd5e1',right:'#94a3b8',roof:'#9a3412'});
+  else if(tool === 'b5') objs.push({type:'b',floors:5,x:wx,y:wy,w:9.6,d:7.2,top:'#cbd5e1',left:'#94a3b8',right:'#475569',roof:'#1e293b'});
+  else if(tool === 'road') objs.push({type:'road',x:wx,y:wy,w:4,d:20,axis:'y'});
+  else if(tool === 'kiosk') objs.push({type:'kiosk',x:wx,y:wy,w:2,d:2,name:'Новый ларёк'});
+};
+
+function exportMap(){
+  const out = JSON.stringify({
+    roads: objs.filter(o=>o.type==='road'),
+    kiosks: objs.filter(o=>o.type==='kiosk'),
+    buildings: objs.filter(o=>o.type==='b')
+  });
+  navigator.clipboard?.writeText(out);
+  prompt('Скопируй код карты и отправь в чат:', out);
+}
+</script>
