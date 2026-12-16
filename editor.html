@@ -1,8 +1,8 @@
-<canvas id="c" style="position:fixed;inset:0;width:100%;height:100%;background:#1e293b"></canvas>
-<div id="ui" style="position:fixed;bottom:10px;left:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap">
-  <button onclick="tool='b3'">🏢3эт</button><button onclick="tool='b5'">🏢5эт</button>
-  <button onclick="tool='road'">🛣Дорога</button><button onclick="tool='kiosk'">🌯Ларёк</button>
-  <button onclick="tool='del'">🗑Удал</button><button onclick="exportMap()">📋Код</button>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>button{padding:12px 14px;font-size:15px;font-weight:700;border-radius:8px;border:2px solid #94a3b8;background:#0f172a;color:#fff;touch-action:manipulation}</style>
+<canvas id="c" style="position:fixed;inset:0;width:100%;height:100%;background:#1e293b;touch-action:none;z-index:1"></canvas>
+<div id="ui" style="position:fixed;bottom:14px;left:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;z-index:10">
+  <button onclick="tool='b3'">🏢3эт</button><button onclick="tool='b5'">🏢5эт</button><button onclick="tool='road'">🛣Дорога</button><button onclick="tool='kiosk'">🌯Ларёк</button><button onclick="tool='del'">🗑Удал</button><button onclick="exportMap()">📋Код</button>
 </div>
 <script>
 const ctx = c.getContext('2d');
