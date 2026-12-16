@@ -3,18 +3,13 @@
 <canvas id="c" style="position:fixed;inset:0;width:100%;height:100%;background:#1e293b;touch-action:none;z-index:1"></canvas>
 <div id="ui" style="position:fixed;bottom:14px;left:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;z-index:10">
 <button class="on" onclick="setT(this,'b3')">🏢3эт</button><button onclick="setT(this,'b5')">🏢5эт</button><button onclick="setT(this,'road')">🛣Дорога</button><button onclick="setT(this,'kiosk')">🌯Ларёк</button><button onclick="setT(this,'del')">🗑Удал</button><button onclick="exportMap()">📋Код</button>
-
-<button onclick="ang=(ang+15)%360;this.textContent='🔄'+ang+'°'">🔄0°</button>
-
+<button onclick="ang=(ang+15)%360;this.textContent='🔄'+ang+'°';if(objs.length)objs.at(-1).ang=ang">🔄0°</button>
 </div>
 <script>function setT(b,t){tool=t;document.querySelectorAll('#ui button').forEach(x=>x.classList.remove('on'));b.classList.add('on');}</script>
-
-
 <script>
 const ctx = c.getContext('2d');
 let tool = 'b3', ang = 0, zoom = 6, ox = 0, oy = 0, pts = new Map(), drag = null, pinch = 0;
 const objs = [];
-
 fetch('index.html').then(r => r.text()).then(t => {
   const pull = (re, type) => {
     const m = t.match(re);
