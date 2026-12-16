@@ -12,7 +12,7 @@
 
 <script>
 const ctx = c.getContext('2d');
-let tool = 'b3', zoom = 6, ox = 0, oy = 0, pts = new Map(), drag = null, pinch = 0;
+let tool = 'b3', ang = 0, zoom = 6, ox = 0, oy = 0, pts = new Map(), drag = null, pinch = 0;
 const objs = [];
 
 fetch('index.html').then(r => r.text()).then(t => {
@@ -41,10 +41,12 @@ function draw(){
   ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2;
   ctx.strokeRect(cx-125*zoom, cy-125*zoom, 250*zoom, 250*zoom);
   for(const o of objs){
+    ctx.save(); ctx.translate(cx+(o.x+o.w/2)*zoom, cy+(o.y+o.d/2)*zoom); ctx.rotate((o.ang||0)*Math.PI/180);
     ctx.fillStyle = o.type==='road'?'#475569':o.type==='kiosk'?'#f59e0b':o.type==='home'?'#22c55e':o.type==='gas'?'#ef4444':o.type==='gun'?'#a855f7':o.floors===5?'#3b82f6':'#94a3b8';
-    ctx.fillRect(cx+o.x*zoom, cy+o.y*zoom, o.w*zoom, o.d*zoom);
-    ctx.strokeStyle = '#0f172a'; ctx.strokeRect(cx+o.x*zoom, cy+o.y*zoom, o.w*zoom, o.d*zoom);
+    ctx.fillRect(-o.w*zoom/2, -o.d*zoom/2, o.w*zoom, o.d*zoom);
+    ctx.strokeStyle = '#0f172a'; ctx.strokeRect(-o.w*zoom/2, -o.d*zoom/2, o.w*zoom, o.d*zoom); ctx.restore();
   }
+
   requestAnimationFrame(draw);
 }
 draw();
